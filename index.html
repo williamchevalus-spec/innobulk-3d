@@ -708,7 +708,7 @@ function placeLabels(){const w=stage.clientWidth,h=stage.clientHeight;for(const 
   if(ok)l.el.style.transform='translate('+((lp.x*.5+.5)*w+8).toFixed(1)+'px,'+((-lp.y*.5+.5)*h-10).toFixed(1)+'px)';}}
 function frame1(){const i=stepAt(Math.min(tourT,TOTAL-.001));if(i!==cur)setStep(i);
   animate(simT);
-  if(HERO){const hf=Math.tan(camera.fov*Math.PI/360)*camera.aspect,D=Math.max(72,Math.min(230,48/hf));camera.position.sub(controls.target).setLength(D).add(controls.target);}
+  if(HERO){const hf=Math.tan(camera.fov*Math.PI/360)*camera.aspect,D=Math.max(72,Math.min(230,55/hf));camera.position.sub(controls.target).setLength(D).add(controls.target);}
   if(playing)tourCamera();else controls.update();
   E.prog.style.width=(Math.min(1,tourT/TOTAL)*100).toFixed(2)+'%';
   renderer.render(scene,camera);placeLabels();}
