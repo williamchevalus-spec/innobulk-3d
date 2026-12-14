@@ -15,8 +15,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 html.embed,html.embed body{background:transparent}
 html.embed #brand,html.embed #note,html.embed #bar{display:none}
 html.embed #stage{pointer-events:none}
+/* hero mode (?embed=1&hero=1): the whole plant, slowly turning, no labels */
+html.hero .lb{display:none!important}
 </style>
-<script>if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed');</script>
+<script>if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed');if(/[?&]hero=1/.test(location.search))document.documentElement.classList.add('embed','hero');</script>
 </head>
 <body>
 
@@ -88,7 +90,7 @@ html.embed #stage{pointer-events:none}
 if(!window.THREE){document.getElementById('title').textContent='3D library did not load';return;}
 const T3=THREE, V=(x,y,z)=>new T3.Vector3(x,y,z), UP=V(0,1,0);
 const stage=document.getElementById('stage');
-const EMBED=document.documentElement.classList.contains('embed');
+const EMBED=document.documentElement.classList.contains('embed'),HERO=document.documentElement.classList.contains('hero');
 let renderer;
 try{renderer=new T3.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,alpha:EMBED});}
 catch(e){document.getElementById('title').textContent='This browser cannot show 3D (WebGL is off)';return;}
@@ -706,6 +708,7 @@ function placeLabels(){const w=stage.clientWidth,h=stage.clientHeight;for(const 
   if(ok)l.el.style.transform='translate('+((lp.x*.5+.5)*w+8).toFixed(1)+'px,'+((-lp.y*.5+.5)*h-10).toFixed(1)+'px)';}}
 function frame1(){const i=stepAt(Math.min(tourT,TOTAL-.001));if(i!==cur)setStep(i);
   animate(simT);
+  if(HERO){const hf=Math.tan(camera.fov*Math.PI/360)*camera.aspect,D=Math.max(72,Math.min(230,48/hf));camera.position.sub(controls.target).setLength(D).add(controls.target);}
   if(playing)tourCamera();else controls.update();
   E.prog.style.width=(Math.min(1,tourT/TOTAL)*100).toFixed(2)+'%';
   renderer.render(scene,camera);placeLabels();}
@@ -718,6 +721,7 @@ for(const k in M){const m=M[k];if(m&&m.isMeshStandardMaterial){m.envMap=window._
 for(const k in SB){const arr=SB[k];if(!arr.length)continue;const im=new T3.InstancedMesh(new T3.BoxGeometry(1,1,1),k==='yel'?M.yel:k==='dark'?M.dark:M.galv,arr.length);arr.forEach((b,i)=>{dum.position.copy(b[0]);dum.quaternion.copy(b[1]);dum.scale.copy(b[2]);dum.updateMatrix();im.setMatrixAt(i,dum.matrix);});im.castShadow=true;im.receiveShadow=true;plant.add(im);}dum.quaternion.identity();dum.scale.setScalar(1);
 if(BOLTS.length){const bm=new T3.InstancedMesh(new T3.CylinderGeometry(.02,.02,.17,6),M.dark,BOLTS.length);BOLTS.forEach((b,i)=>{dum.position.copy(b[0]);dum.quaternion.copy(b[1]);dum.scale.setScalar(1);dum.updateMatrix();bm.setMatrixAt(i,dum.matrix);});bm.castShadow=true;plant.add(bm);dum.quaternion.identity();}
 setStep(0);tourCamera();controls.target.copy(camTgt);
+if(HERO){setPlaying(false);controls.autoRotate=true;controls.autoRotateSpeed=.6;controls.maxDistance=600;controls.minPolarAngle=controls.maxPolarAngle=1.12;controls.target.set(7,8,-1);camera.position.set(7+60,8+40,-1+80);}
 if(reduce){tourT=STEPS[0].t0+3;setPlaying(false);}
 requestAnimationFrame(loop);
 /* hook for filming: step the clock by hand */
