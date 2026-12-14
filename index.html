@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Innobulk bulk handling system 3D animation</title>
+<meta name="claude:search" content="An animated 3D flowsheet of an integrated bulk handling plant: big bag unloading, bag dump station, silos, dilute and dense phase pneumatic conveying, cyclones, weigh batching with blower-fed aeration, bag filter, bulk tanker unloading and loading, and mechanical conveyors fed by hand from pallets of bags. It plays a guided camera tour with a caption for each step, and the viewer can pause, step through, show equipment labels and orbit the plant freely. Stainless equipment on a light grey studio floor with vermilion product moving through see-through pipes and vessels.">
+<style>
+:root{--navy:#101050;--blue:#54B0E4;--steel:#7F9CC4;--orange:#E65615;--ink:#0b0b2e}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#cdd2d8;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;color:#fff}
+button{font:inherit;color:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* embed mode (?embed=1): no chrome, transparent background, so the plant blends into the host page */
+html.embed,html.embed body{background:transparent}
+html.embed #brand,html.embed #note,html.embed #bar{display:none}
+html.embed #stage{pointer-events:none}
+</style>
+<script>if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed');</script>
+</head>
+<body>
+
+<style>
+#stage{position:fixed;inset:0}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.lb{position:absolute;left:0;top:0;white-space:nowrap;font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--navy);background:rgba(255,255,255,.9);border-left:3px solid var(--orange);padding:3px 7px 3px 6px;border-radius:2px;box-shadow:0 1px 4px rgba(16,16,80,.25);opacity:0;transition:opacity .35s;will-change:transform}
+.lb.on{opacity:1}
+</style>
+<div id="stage" role="img" aria-label="Animated 3D model of a bulk handling plant"></div>
+<div id="labels" aria-hidden="true"></div>
+
+<style>
+#brand{position:fixed;left:18px;top:14px;pointer-events:none}
+#brand .wm{font-size:26px;font-weight:800;letter-spacing:.14em;color:var(--navy);line-height:1}
+#brand .wm b{color:var(--orange);font-weight:800}
+#brand .sub{margin-top:5px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#3d4a66;font-weight:600}
+#note{position:fixed;right:14px;top:14px;font-size:11px;color:#4b566e;background:rgba(255,255,255,.7);padding:4px 8px;border-radius:3px;pointer-events:none;max-width:46vw;text-align:right}
+</style>
+<div id="brand">
+  <div class="wm">INNO<b>BULK</b></div>
+  <div class="sub">Integrated bulk handling system</div>
+</div>
+<div id="note">Concept animation. Equipment is shown as simplified shapes. Drag to look around.</div>
+
+<style>
+#bar{position:fixed;left:0;right:0;bottom:0;background:linear-gradient(90deg,var(--navy),#1b2f7a 70%,#2a5aa0);border-top:3px solid var(--blue);display:flex;align-items:center;gap:16px;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
+#txt{flex:1;min-width:0}
+#line{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--blue);font-weight:700}
+#title{font-size:17px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;margin:1px 0 2px}
+#cap{font-size:14px;color:#dbe6f7;line-height:1.35}
+#ctl{display:flex;align-items:center;gap:6px;flex:none}
+#ctl button{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.28);border-radius:4px;height:36px;min-width:38px;padding:0 10px;font-size:14px}
+#ctl button:hover{background:rgba(255,255,255,.2)}
+#ctl button[aria-pressed="true"]{background:var(--orange);border-color:var(--orange)}
+#prog{position:absolute;left:0;top:-3px;height:3px;background:var(--orange);width:0}
+#count{font-size:12px;color:#b9c7e6;min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
+@media (max-width:720px){
+  #bar{flex-direction:column;align-items:stretch;gap:8px}
+  #ctl{justify-content:space-between}
+  #title{font-size:16px}#cap{font-size:13px}
+  #note{display:none}
+  #brand .wm{font-size:20px}
+}
+</style>
+<div id="bar">
+  <div id="prog"></div>
+  <div id="txt" aria-live="polite">
+    <div id="line">Loading</div>
+    <div id="title">Building the plant…</div>
+    <div id="cap">&nbsp;</div>
+  </div>
+  <div id="ctl">
+    <span id="count"></span>
+    <button id="bPrev" title="Previous step" aria-label="Previous step">&#9664;&#9664;</button>
+    <button id="bPlay" title="Play or pause the tour" aria-label="Pause tour">&#10074;&#10074;</button>
+    <button id="bNext" title="Next step" aria-label="Next step">&#9654;&#9654;</button>
+    <button id="bAll" title="Run every line at once" aria-pressed="false">Run all</button>
+    <button id="bLab" title="Show all equipment labels" aria-pressed="false">Labels</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+'use strict';
+if(!window.THREE){document.getElementById('title').textContent='3D library did not load';return;}
+const T3=THREE, V=(x,y,z)=>new T3.Vector3(x,y,z), UP=V(0,1,0);
+const stage=document.getElementById('stage');
+const EMBED=document.documentElement.classList.contains('embed');
+let renderer;
+try{renderer=new T3.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,alpha:EMBED});}
+catch(e){document.getElementById('title').textContent='This browser cannot show 3D (WebGL is off)';return;}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,EMBED?1.5:2));
+renderer.outputEncoding=T3.sRGBEncoding;
+renderer.toneMapping=T3.ACESFilmicToneMapping;renderer.toneMappingExposure=.86;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T3.PCFSoftShadowMap;
+stage.appendChild(renderer.domElement);
+const scene=new T3.Scene();
+if(EMBED){renderer.setClearColor(0x000000,0);}else{scene.background=new T3.Color(0xb4bbc3);scene.fog=new T3.Fog(0xb4bbc3,160,380);}
+const camera=new T3.PerspectiveCamera(40,1,0.3,500);
+
+/* ---------- studio environment for stainless reflections ---------- */
+(function(){
+  const es=new T3.Scene();
+  const room=new T3.Mesh(new T3.BoxGeometry(60,40,60),[0x59616c,0x8a929c,0xc9ced6,0x2c3138,0x9aa2ac,0x4a515b].map(c=>new T3.MeshBasicMaterial({color:c,side:T3.BackSide})));
+  es.add(room);
+  [[-18,12,-10,10,14],[20,10,6,8,10],[0,19.5,0,26,8]].forEach(p=>{const m=new T3.Mesh(new T3.PlaneGeometry(p[3],p[4]),new T3.MeshBasicMaterial({color:0xffffff,side:T3.DoubleSide}));m.position.set(p[0],p[1],p[2]);m.lookAt(0,0,0);es.add(m);});
+  const pm=new T3.PMREMGenerator(renderer);window.__ENV=pm.fromScene(es,0.03).texture;pm.dispose();
+})();
+scene.add(new T3.HemisphereLight(0xf4f7fb,0x6f7783,0.5));{const f=new T3.DirectionalLight(0xdce6f4,.32);f.position.set(45,30,-25);scene.add(f);}
+const sun=new T3.DirectionalLight(0xfff6e8,1.25);sun.position.set(-30,60,40);sun.castShadow=true;
+sun.shadow.mapSize.set(4096,4096);const sc=sun.shadow.camera;sc.left=-62;sc.right=58;sc.top=52;sc.bottom=-50;sc.near=10;sc.far=170;sun.shadow.bias=-0.0005;sun.shadow.normalBias=.03;
+scene.add(sun);
+/* ---------- procedural textures ---------- */
+function canvasTex(w,h,draw,rx,ry,srgb){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new T3.CanvasTexture(c);t.wrapS=t.wrapT=T3.RepeatWrapping;t.repeat.set(rx||1,ry||1);t.anisotropy=8;if(srgb)t.encoding=T3.sRGBEncoding;return t;}
+const TX=(function(){const r=seeded(4711);
+  const brushed=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#9c9c9c';g.fillRect(0,0,w,h);for(let i=0;i<2600;i++){const y=r()*h,x=r()*w,l=20+r()*140;g.strokeStyle=(r()>.5?'rgba(255,255,255,':'rgba(0,0,0,')+(.04+r()*.16)+')';g.lineWidth=.6+r();g.beginPath();g.moveTo(x,y);g.lineTo(x+l,y);g.stroke();if(x+l>w){g.beginPath();g.moveTo(x-w,y);g.lineTo(x+l-w,y);g.stroke();}}},2,2);
+  const concrete=canvasTex(512,512,(g,w,h)=>{g.fillStyle='#b3b6b9';g.fillRect(0,0,w,h);for(let i=0;i<46;i++){const x=r()*w,y=r()*h,rad=40+r()*120,gr=g.createRadialGradient(x,y,0,x,y,rad),d=r()>.5;gr.addColorStop(0,d?'rgba(70,74,80,.10)':'rgba(255,255,255,.10)');gr.addColorStop(1,'rgba(128,128,128,0)');g.fillStyle=gr;g.fillRect(x-rad,y-rad,rad*2,rad*2);}
+    for(let i=0;i<9000;i++){g.fillStyle=(r()>.5?'rgba(255,255,255,':'rgba(40,44,50,')+(.03+r()*.09)+')';g.fillRect(r()*w,r()*h,1+r()*1.6,1+r()*1.6);}
+    g.strokeStyle='rgba(60,64,70,.55)';g.lineWidth=3;g.strokeRect(0,0,w,h);},30,30,true);
+  const panel=canvasTex(256,64,(g,w,h)=>{g.fillStyle='#d6d9dc';g.fillRect(0,0,w,h);for(let x=0;x<w;x+=16){g.fillStyle='rgba(0,0,0,.07)';g.fillRect(x,0,3,h);g.fillStyle='rgba(255,255,255,.25)';g.fillRect(x+3,0,2,h);}g.fillStyle='rgba(0,0,0,.18)';g.fillRect(0,0,2,h);},1,1,true);
+  const blob=canvasTex(128,128,(g,w,h)=>{const gr=g.createRadialGradient(64,64,6,64,64,62);gr.addColorStop(0,'rgba(0,0,0,.55)');gr.addColorStop(.6,'rgba(0,0,0,.22)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,w,h);});
+  const grate=canvasTex(64,64,(g,w,h)=>{g.fillStyle='#6d7680';g.fillRect(0,0,w,h);g.fillStyle='#3d444c';for(let i=0;i<8;i++)for(let j=0;j<4;j++)g.fillRect(i*8+1.5,j*16+2,5,12);},1,1,true);
+  return {brushed,concrete,panel,blob,grate};})();
+const floor=new T3.Mesh(new T3.PlaneGeometry(300,300),EMBED?new T3.ShadowMaterial({opacity:.2}):new T3.MeshStandardMaterial({color:0x989da3,roughness:.95,metalness:0}));
+floor.rotation.x=-Math.PI/2;floor.position.set(0,0,20);floor.receiveShadow=true;scene.add(floor);
+/* ---------- building: plain grey back and side walls ---------- */
+(function(){const g=new T3.Group();scene.add(g);
+  const wm=()=>new T3.MeshStandardMaterial({color:0xa9aeb4,roughness:.95,metalness:0});
+  const bw=new T3.Mesh(new T3.PlaneGeometry(112,36),wm());bw.position.set(4,18,-24);bw.receiveShadow=true;/*walls off*/void(bw);
+  const lw=new T3.Mesh(new T3.PlaneGeometry(70,36),wm());lw.rotation.y=Math.PI/2;lw.position.set(-52,18,11);lw.receiveShadow=true;/*walls off*/void(lw);
+})();
+function contact(x,z,rx,rz,o){const m=new T3.Mesh(new T3.PlaneGeometry(rx*2,(rz||rx)*2),new T3.MeshBasicMaterial({map:TX.blob,transparent:true,depthWrite:false,opacity:o||.55}));m.rotation.x=-Math.PI/2;m.position.set(x,.016,z);m.renderOrder=1;scene.add(m);}
+
+/* ---------- materials ---------- */
+const M={
+  steel:new T3.MeshStandardMaterial({color:0xb9c0c8,metalness:.95,roughness:.5,roughnessMap:TX.brushed,bumpMap:TX.brushed,bumpScale:.004,envMapIntensity:1.2}),
+  dark:new T3.MeshStandardMaterial({color:0x4a5260,metalness:.7,roughness:.45}),
+  glass:new T3.MeshStandardMaterial({color:0xdfe7ee,metalness:.25,roughness:.18,transparent:true,opacity:.36,side:T3.DoubleSide,depthWrite:false}),
+  pipe:new T3.MeshStandardMaterial({color:0xd6dfe8,metalness:.25,roughness:.15,transparent:true,opacity:.48,side:T3.DoubleSide,depthWrite:false}),
+  airpipe:new T3.MeshStandardMaterial({color:0x9fd3f2,metalness:.4,roughness:.15,transparent:true,opacity:.4,side:T3.DoubleSide,depthWrite:false}),
+  blue:new T3.MeshStandardMaterial({color:0x1f62ad,metalness:.3,roughness:.5}),
+  navy:new T3.MeshStandardMaterial({color:0x101050,metalness:.4,roughness:.4}),
+  orange:new T3.MeshStandardMaterial({color:0xf2c200,metalness:.3,roughness:.45}),
+  prod:new T3.MeshStandardMaterial({color:0xb01c00,emissive:0xc22400,emissiveIntensity:.6,metalness:0,roughness:.9,envMapIntensity:.15}),
+  bag:new T3.MeshStandardMaterial({color:0xe6dcc3,metalness:0,roughness:.9}),
+  wood:new T3.MeshStandardMaterial({color:0xb48a56,metalness:0,roughness:.9}),
+  rubber:new T3.MeshStandardMaterial({color:0x22252b,metalness:.1,roughness:.8}),
+  white:new T3.MeshStandardMaterial({color:0xf4f6f8,metalness:.2,roughness:.5})
+};
+M.teal=new T3.MeshStandardMaterial({color:0x19b8b0,metalness:.4,roughness:.2,transparent:true,opacity:.55,side:T3.DoubleSide,depthWrite:false});M.dust=new T3.MeshStandardMaterial({color:0xf6c08e,metalness:.4,roughness:.15,transparent:true,opacity:.45,side:T3.DoubleSide,depthWrite:false});
+M.glass.userData.cast=M.pipe.userData.cast=M.airpipe.userData.cast=M.teal.userData.cast=M.dust.userData.cast=true;
+M.galv=new T3.MeshStandardMaterial({color:0x98a1aa,metalness:.7,roughness:.55});M.sleeve=new T3.MeshStandardMaterial({color:0xf2f2ee,metalness:0,roughness:.8,transparent:true,opacity:.5,side:T3.DoubleSide,depthWrite:false});
+const plant=new T3.Group();scene.add(plant);
+function add(m,cast){ if(cast!==false){if(!m.material.transparent){m.castShadow=true;m.receiveShadow=true;}else if(m.material.userData.cast)m.castShadow=true;} plant.add(m);return m;}
+function box(w,h,d,mat,x,y,z,p){const m=new T3.Mesh(new T3.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);(p||plant).add(m);if(!mat.transparent){m.castShadow=true;m.receiveShadow=true;}return m;}
+function cyl(rt,rb,h,mat,x,y,z,axis,open,seg){const m=new T3.Mesh(new T3.CylinderGeometry(rt,rb,h,seg||36,1,!!open),mat);m.position.set(x,y,z);if(axis==='x')m.rotation.z=Math.PI/2;if(axis==='z')m.rotation.x=Math.PI/2;return add(m);}
+function ring(r,t,mat,x,y,z){const m=new T3.Mesh(new T3.TorusGeometry(r,t,8,48),mat);m.rotation.x=Math.PI/2;m.position.set(x,y,z);return add(m);}
+function frame(x,z,w,d,h,mat,t){t=t||.18;const hw=w/2,hd=d/2;
+  [[-hw,-hd],[hw,-hd],[-hw,hd],[hw,hd]].forEach(c=>box(t,h,t,mat,x+c[0],h/2,z+c[1]));
+  [h-t/2,h*0.5].forEach(yy=>{box(w,t,t,mat,x,yy,z-hd);box(w,t,t,mat,x,yy,z+hd);box(t,t,d,mat,x-hw,yy,z);box(t,t,d,mat,x+hw,yy,z);});}
+function legs(x,z,r,h,t){const o=r*.67;[[-o,-o],[o,-o],[-o,o],[o,o]].forEach(c=>box(t||.26,h,t||.26,M.steel,x+c[0],h/2,z+c[1]));}
+const levelFns=[];
+/* glassy vessel with product inside; returns setLevel(0..1) */
+function vessel(o){const x=o.x,z=o.z,r=o.r,y0=o.y0,y1=o.y1,y2=o.y2,ro=o.ro||.35,h=y2-y1;
+  cyl(r,r,h,M.glass,x,y1+h/2,z,null,true,48);
+  cyl(r,ro,y1-y0,M.glass,x,(y0+y1)/2,z,null,true,48);
+  ring(r,.09,M.steel,x,y1,z);ring(r,.09,M.steel,x,y2,z);ring(ro+.05,.07,M.steel,x,y0,z);
+  if(o.bands)for(let i=1;i<o.bands;i++)ring(r,.045,M.steel,x,y1+h*i/o.bands,z);
+  if(o.roof==='dome'){const d=new T3.Mesh(new T3.SphereGeometry(r,48,10,0,Math.PI*2,0,Math.PI/2),M.steel);d.scale.y=.25;d.position.set(x,y2,z);add(d);}
+  else cyl(r,r,.14,M.steel,x,y2+.07,z,null,false,48);
+  cyl(r*.965,ro*.9,y1-y0,M.prod,x,(y0+y1)/2,z,null,false,40).castShadow=false;
+  const p=cyl(r*.965,r*.965,1,M.prod,x,y1,z,null,false,40);p.castShadow=false;
+  const hp=new T3.Mesh(new T3.ConeGeometry(r*.965,r*.34,40),M.prod);plant.add(hp);
+  const set=l=>{l=Math.max(.02,Math.min(.9,l));p.scale.y=l*h;p.position.y=y1+l*h/2;hp.position.set(x,y1+l*h+r*.17,z);};set(o.level==null?.5:o.level);
+  if(o.legs)legs(x,z,r,y1+.1,o.legT);
+  return set;}
+function blower(x,z,oy){ /* twin lobe blower package: leg stands, frame, discharge silencer below, motor and lobe casing on top, long inlet silencer with filter drum above. Outlet toward +x at height oy */
+  const P=M.bpaint;
+  [-.8,.8].forEach(e=>{box(.2,.06,1.5,P,x+e,.03,z);[-.5,.5].forEach(s=>{const l=box(.12,.86,.12,P,x+e,.46,z+s*1.12);l.rotation.x=s*.16;});box(.14,.12,1.2,P,x+e,.86,z);});
+  box(2.6,.18,.1,P,x,.98,z-.5);box(2.6,.18,.1,P,x,.98,z+.5);[-1.25,-.2,.2,1.25].forEach(e=>box(.1,.14,1.0,P,x+e,.98,z));
+  /* discharge silencer under the frame with flanged outlet */
+  cyl(.27,.27,2.3,P,x-.1,.45,z,'x');cyl(.33,.33,.42,P,x+1.2,.45,z,'x');cyl(.4,.4,.07,P,x+1.42,.45,z,'x');cyl(.2,.2,.02,M.dark,x+1.46,.45,z,'x');
+  {const c=new T3.Mesh(new T3.SphereGeometry(.27,18,10),P);c.scale.x=.45;c.position.set(x-1.25,.45,z);add(c);}
+  /* relief valve on a side branch */
+  cyl(.09,.09,.5,P,x+.95,.45,z+.48,'z');cyl(.1,.1,.62,P,x+.95,.78,z+.74);cyl(.14,.14,.26,P,x+.95,1.2,z+.74);cyl(.07,.07,.2,P,x+.95,1.42,z+.74);cyl(.15,.15,.05,P,x+.95,1.08,z+.74);
+  /* lobe casing: two horizontal rotor bores side by side, ribbed end cover */
+  const bx=x+.55,by=1.42;cyl(.27,.27,.62,P,bx-.22,by,z,'z');cyl(.27,.27,.62,P,bx+.22,by,z,'z');box(.44,.54,.62,P,bx,by,z);box(.86,.1,.5,P,bx,1.12,z);
+  for(let i=0;i<5;i++)box(.98,.5-.05*i,.035,P,bx,by,z+.36+i*.065);box(.7,.34,.06,P,bx,by,z+.7);
+  box(1.0,.62,.12,P,bx,by,z-.37);[-.22,.22].forEach(o=>cyl(.05,.05,.24,M.steel,bx+o,by,z-.52,'z'));
+  cyl(.12,.12,.3,P,bx,1.0,z);
+  /* inlet: riser to a long horizontal silencer with a perforated filter drum on its end */
+  cyl(.14,.14,.5,P,bx,1.92,z);cyl(.19,.19,.05,P,bx,1.72,z);
+  cyl(.25,.25,1.75,P,x-.2,2.38,z,'x');{const c=new T3.Mesh(new T3.SphereGeometry(.25,18,10),P);c.scale.x=.4;c.position.set(x+.68,2.38,z);add(c);}
+  cyl(.15,.15,.16,P,x-1.12,2.38,z,'x');cyl(.34,.34,.6,M.mesh,x-1.5,2.38,z,'x');cyl(.35,.35,.05,P,x-1.82,2.38,z,'x');cyl(.35,.35,.05,P,x-1.2,2.38,z,'x');
+  /* motor: bright blue, finned, fan cowl, terminal box, on a slide base */
+  const mx=x-.6,my=1.43;box(.62,.08,.9,P,mx,1.1,z+.05);cyl(.29,.29,.72,M.mblue,mx,my,z+.02,'z');for(let i=0;i<8;i++)cyl(.325,.325,.028,M.mblue,mx,my,z-.26+i*.08,'z');
+  cyl(.32,.3,.22,M.mblue,mx,my,z+.48,'z');cyl(.24,.24,.02,M.dark,mx,my,z+.595,'z');box(.26,.14,.3,M.mblue,mx,my+.36,z);[-.2,.2].forEach(o=>box(.1,.1,.6,M.mblue,mx+o,1.17,z+.02));
+  cyl(.05,.05,.26,M.steel,mx,my,z-.45,'z');
+  /* belt guard on the drive side */
+  box(1.6,.6,.1,P,x-.03,1.44,z-.6);cyl(.3,.3,.1,P,mx,my+.0,z-.6,'z');cyl(.3,.3,.1,P,bx+.22,by,z-.6,'z');
+  /* outlet up to the conveying line */
+  const pp=roundedPath([V(x+1.42,.45,z),V(x+1.72,.45,z),V(x+1.72,oy,z),V(x+2,oy,z)],.22);
+  add(new T3.Mesh(new T3.TubeGeometry(pp,28,.17,12,false),P));}
+M.bpaint=new T3.MeshStandardMaterial({color:0x4f7390,metalness:.25,roughness:.5});M.mblue=new T3.MeshStandardMaterial({color:0x0f3fb8,metalness:.25,roughness:.4});
+M.mesh=new T3.MeshStandardMaterial({color:0x5c6e7c,metalness:.6,roughness:.75});
+
+/* ---------- pipes ---------- */
+function roundedPath(pts,rad){const path=new T3.CurvePath();let prev=pts[0].clone();const joints=[];
+  for(let i=1;i<pts.length-1;i++){const p=pts[i],d1=p.clone().sub(pts[i-1]),d2=pts[i+1].clone().sub(p);
+    const l1=d1.length(),l2=d2.length();d1.normalize();d2.normalize();
+    let r=(Array.isArray(rad)?rad[i-1]:rad)||1;r=Math.min(r,l1*.5,l2*.5);
+    const a=p.clone().addScaledVector(d1,-r),b=p.clone().addScaledVector(d2,r);
+    if(prev.distanceTo(a)>1e-3)path.add(new T3.LineCurve3(prev,a));
+    path.add(new T3.QuadraticBezierCurve3(a,p.clone(),b));joints.push([a,d1],[b,d2]);prev=b;}
+  const last=pts[pts.length-1];if(prev.distanceTo(last)>1e-3)path.add(new T3.LineCurve3(prev,last.clone()));
+  path.joints=joints;return path;}
+const BOLTS=[],SB={steel:[],yel:[],dark:[]};
+function strut(a,b,t,kind){const d=b.clone().sub(a),l=d.length();SB[kind||'steel'].push([a.clone().add(b).multiplyScalar(.5),new T3.Quaternion().setFromUnitVectors(UP,d.normalize()),V(t,l,t)]);}
+function slab(x,y,z,w,h,d,kind){SB[kind||'steel'].push([V(x,y,z),new T3.Quaternion(),V(w,h,d)]);}
+function ladder(x,z,ang,y0,yT,r){const c=Math.cos(ang),sn=Math.sin(ang),px=x+c*(r+.4),pz=z+sn*(r+.4),tx=-sn,tz=c,top=yT+1.15;
+  [-.22,.22].forEach(o=>strut(V(px+tx*o,y0,pz+tz*o),V(px+tx*o,top,pz+tz*o),.05,'yel'));
+  for(let y=y0+.3;y<top-.1;y+=.3)strut(V(px-tx*.22,y,pz-tz*.22),V(px+tx*.22,y,pz+tz*.22),.03,'steel');
+  for(let y=y0+2.5;y<top;y+=3)[-.22,.22].forEach(o=>strut(V(px+tx*o,y,pz+tz*o),V(x+c*r+tx*o,y,z+sn*r+tz*o),.04,'yel'));
+  const hp=k=>{const a=-Math.PI/2+k*Math.PI/6;return [px+tx*.36*Math.sin(a)+c*.36*Math.cos(a)+c*.05,pz+tz*.36*Math.sin(a)+sn*.36*Math.cos(a)+sn*.05];};
+  for(let y=y0+2.4;y<=top;y+=1.0)for(let k=0;k<6;k++){const a=hp(k),b=hp(k+1);strut(V(a[0],y,a[1]),V(b[0],y,b[1]),.03,'yel');}
+  [1,3,5].forEach(k=>{const a=hp(k);strut(V(a[0],y0+2.4,a[1]),V(a[0],top,a[1]),.03,'yel');});}
+function railRing(x,z,r,y){const n=Math.max(10,Math.round(6.283*r/1.2));let pp=null,p0=null;for(let i=0;i<=n;i++){const a=i/n*6.283,q=[x+r*Math.cos(a),z+r*Math.sin(a)];
+  if(i<n)strut(V(q[0],y,q[1]),V(q[0],y+1.1,q[1]),.045,'yel');if(pp){[1.1,.55].forEach(h=>strut(V(pp[0],y+h,pp[1]),V(q[0],y+h,q[1]),.04,'yel'));}pp=q;}}
+function railLine(ax,az,bx,bz,y,gap){const l=Math.hypot(bx-ax,bz-az),n=Math.max(1,Math.round(l/1.45));for(let i=0;i<=n;i++){const f=i/n,x=ax+(bx-ax)*f,z=az+(bz-az)*f;strut(V(x,y,z),V(x,y+1.1,z),.045,'yel');}
+  [1.1,.55].forEach(h=>strut(V(ax,y+h,az),V(bx,y+h,bz),.04,'yel'));strut(V(ax,y+.07,az),V(bx,y+.07,bz),.03,'dark');}
+function bracing(x,z,o,yb,yt,front){const c=[[-o,-o],[o,-o],[o,o],[-o,o]];[[0,1],[1,2],[3,0]].concat(front?[[2,3]]:[]).forEach(e=>{const a=c[e[0]],b=c[e[1]];
+  strut(V(x+a[0],yb,z+a[1]),V(x+b[0],yt,z+b[1]),.07,'steel');strut(V(x+a[0],yt,z+a[1]),V(x+b[0],yb,z+b[1]),.07,'steel');strut(V(x+a[0],yt,z+a[1]),V(x+b[0],yt,z+b[1]),.09,'steel');});}
+function gm(x,y,z,axis,dir){box(.42,.42,.42,M.bpaint,x,y,z);const o=.46*dir;if(axis==='x'){cyl(.16,.16,.5,M.mblue,x+o,y,z,'x');cyl(.18,.18,.1,M.dark,x+o+.3*dir,y,z,'x');}else{cyl(.16,.16,.5,M.mblue,x,y,z+o,'z');cyl(.18,.18,.1,M.dark,x,y,z+o+.3*dir,'z');}}
+function collar(pos,dir,pr){if(pr<.05)return;const d=dir.clone().normalize(),q=new T3.Quaternion().setFromUnitVectors(UP,d);
+  const m=new T3.Mesh(new T3.CylinderGeometry(pr*1.75,pr*1.75,pr<.12?.07:.1,20),M.steel);m.position.copy(pos);m.quaternion.copy(q);add(m);
+  if(pr>=.12){const u=V(1,0,0).applyQuaternion(q),w=V(0,0,1).applyQuaternion(q);for(let i=0;i<8;i++){const a=i*Math.PI/4+.39;BOLTS.push([pos.clone().addScaledVector(u,Math.cos(a)*pr*1.42).addScaledVector(w,Math.sin(a)*pr*1.42),q]);}}}
+function pipe(arr,rad,r,mat){r=r||.17;const pts=arr.map(a=>V(a[0],a[1],a[2]));const path=roundedPath(pts,rad);
+  const len=path.getLength();
+  add(new T3.Mesh(new T3.TubeGeometry(path,Math.max(8,Math.ceil(len*2.5)),r,12,false),mat||M.pipe));
+  path.joints.forEach(j=>collar(j[0],j[1],r));
+  if(r>=.08&&mat!==M.rubber)for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],l=a.distanceTo(b);if(Math.abs(a.y-b.y)<.01&&a.y<2.4&&a.y-r>.25&&l>3){const n=Math.floor(l/4.2);for(let k=1;k<=n;k++){const f=k/(n+1),x=a.x+(b.x-a.x)*f,z=a.z+(b.z-a.z)*f,hh=a.y-r;slab(x,hh/2,z,.09,hh,.09,'steel');slab(x,.025,z,.3,.05,.3,'steel');slab(x,hh+.02,z,.3,.05,.3,'steel');}}}
+  collar(pts[0],pts[1].clone().sub(pts[0]),r);collar(pts[pts.length-1],pts[pts.length-1].clone().sub(pts[pts.length-2]),r);
+  return path;}
+function pathOf(arr,rad){return roundedPath(arr.map(a=>V(a[0],a[1],a[2])),rad);}
+
+/* ---------- labels ---------- */
+const labelBox=document.getElementById('labels'),LABELS={};
+function label(key,text,x,y,z){const el=document.createElement('div');el.className='lb';el.textContent=text;labelBox.appendChild(el);LABELS[key]={el,pos:V(x,y,z)};}
+
+/* =====================  EQUIPMENT  ===================== */
+M.sack=new T3.MeshStandardMaterial({color:0xb3925a,metalness:0,roughness:.9});M.sack2=new T3.MeshStandardMaterial({color:0xa5844e,metalness:0,roughness:.9});
+M.vest=new T3.MeshStandardMaterial({color:0xd4e22a,metalness:0,roughness:.7});M.skin=new T3.MeshStandardMaterial({color:0xa9805f,metalness:0,roughness:.8});
+M.yel=new T3.MeshStandardMaterial({color:0xf2c200,metalness:.2,roughness:.5});M.fence=new T3.MeshStandardMaterial({color:0x30363f,metalness:.3,roughness:.6,transparent:true,opacity:.2,side:T3.DoubleSide,depthWrite:false});M.rub=new T3.MeshStandardMaterial({color:0x1f4fc4,metalness:.1,roughness:.7});
+const workers=[];
+const Z=-12;
+/* Big bag filler: see-through bag hung by four loops under a fill head, on a densifying deck */
+M.fibc=new T3.MeshStandardMaterial({color:0xb08d5e,metalness:0,roughness:.95});
+M.fibcGlass=new T3.MeshStandardMaterial({color:0xd8c39a,metalness:0,roughness:.6,transparent:true,opacity:.3,side:T3.DoubleSide,depthWrite:false});
+const FZ=12;
+cyl(.3,.3,.3,M.steel,1.5,3.88,FZ);
+box(1.1,.14,.9,M.steel,1.5,3.68,FZ);cyl(.07,.07,.95,M.steel,0.55,3.68,FZ,'x');cyl(.1,.1,.3,M.dark,0,3.68,FZ,'x');
+cyl(.5,.3,.42,M.steel,1.5,3.4,FZ);cyl(.3,.3,.45,M.steel,1.5,2.98,FZ);cyl(.36,.36,.14,M.orange,1.5,2.8,FZ);
+box(.22,4.3,.22,M.steel,0.05,2.15,FZ);box(.34,.5,.34,M.steel,0.05,2.8,FZ);{const d=box(.14,2.2,.14,M.steel,0.05,1.0,FZ-.75);d.rotation.x=-.62;}
+box(.5,.7,.22,M.steel,0.05,1.9,FZ+.35);
+[-.72,.72].forEach(o=>{cyl(.06,.06,2.35,M.steel,1.25,2.8,FZ+o,'x');box(.18,.3,.18,M.steel,0.1,2.8,FZ+o*.5);});
+box(.14,.14,1.6,M.steel,0.1,2.8,FZ);
+box(2.7,.12,2.5,M.steel,1.5,.06,FZ);box(2.0,.16,2.0,M.steel,1.5,.27,FZ);cyl(.16,.16,.5,M.dark,1.5,.27,FZ+1.25,'x');
+box(1.75,.15,1.75,M.wood,1.5,.43,FZ);
+const bagY0=.51,bagH=1.75;
+box(1.5,bagH,1.5,M.fibcGlass,1.5,bagY0+bagH/2,FZ);cyl(.3,.3,.5,M.fibcGlass,1.5,bagY0+bagH+.25,FZ,null,true);
+{const e=new T3.LineSegments(new T3.EdgesGeometry(new T3.BoxGeometry(1.5,bagH,1.5)),new T3.LineBasicMaterial({color:0x8a6d45}));e.position.set(1.5,bagY0+bagH/2,FZ);plant.add(e);}
+[[-.72,-.72],[.72,-.72],[-.72,.72],[.72,.72]].forEach(c=>{box(.08,.62,.03,M.fibc,1.5+c[0],bagY0+bagH+.28,FZ+c[1]);});
+const fillBag=box(1.44,1,1.44,M.prod,1.5,1,FZ);fillBag.castShadow=false;
+cyl(.04,.04,1.45,M.steel,3.3,.72,FZ+1.9);box(.5,.5,.03,M.steel,3.3,.02,FZ+1.9);box(.5,.36,.08,M.white,3.3,1.55,FZ+1.9);box(.3,.12,.02,new T3.MeshBasicMaterial({color:0x35c46a}),3.3,1.62,FZ+1.95);
+[0.2,2.8].forEach(x=>{box(1.75,.15,1.75,M.wood,x,.08,FZ-3.4);box(1.5,1.75,1.5,M.fibc,x,1.03,FZ-3.4);});
+label('filler','BIG BAG FILLER',2.3,1.6,12.8);label('fillhead','FILL HEAD WITH INFLATABLE SEAL',1.9,3.0,12.4);label('deck','DENSIFYING DECK',2.3,.35,13.3);label('scale','WEIGH INDICATOR',3.3,1.9,13.9);
+/* Big bag unloader */
+frame(-25,Z,2.9,2.9,8.2,M.blue);box(3.6,.3,.3,M.navy,-25,8.5,Z);cyl(.12,.12,.9,M.dark,-25,7.9,Z);
+const ubY0=5.3,ubH=1.75;
+box(1.5,ubH,1.5,M.fibcGlass,-25,ubY0+ubH/2,Z);cyl(.28,.28,1.45,M.fibcGlass,-25,ubY0-.72,Z,null,true);
+{const e=new T3.LineSegments(new T3.EdgesGeometry(new T3.BoxGeometry(1.5,ubH,1.5)),new T3.LineBasicMaterial({color:0x8a6d45}));e.position.set(-25,ubY0+ubH/2,Z);plant.add(e);}
+box(2.1,.1,.1,M.navy,-25,7.5,Z-.72);box(2.1,.1,.1,M.navy,-25,7.5,Z+.72);box(.1,.1,1.5,M.navy,-25,7.5,Z);
+[[-.72,-.72],[.72,-.72],[-.72,.72],[.72,.72]].forEach(c=>box(.08,.42,.03,M.fibc,-25+c[0],7.26,Z+c[1]));
+cyl(.34,.34,.14,M.orange,-25,4.35,Z);cyl(1.3,.36,.5,M.steel,-25,4.05,Z,null,true);
+const unMass=[-1,1].map(d=>{const m=box(.06,.5,.7,M.steel,-25+d*.82,5.6,Z);cyl(.05,.05,.6,M.steel,-25+d*1.15,5.6,Z,'x');return {m,d};});
+const unBag=box(1.44,1,1.44,M.prod,-25,6,Z);unBag.castShadow=false;
+cyl(1.3,.3,1.7,M.glass,-25,2.95,Z,null,true);ring(1.3,.08,M.steel,-25,3.8,Z);cyl(1.25,.28,1.6,M.prod,-25,2.95,Z).castShadow=false;
+cyl(.2,.2,.8,M.steel,-25,1.7,Z);cyl(.34,.2,1.2,M.orange,-25,1,Z,'x');
+label('unloader','BIG BAG UNLOADER',-25,9.2,Z);label('massage','BAG MASSAGERS',-24.1,5.9,Z+.6);label('spoutc','SPOUT CLAMP',-24.7,4.4,Z+.3);label('eductor','VENTURI EDUCTOR',-25,1.4,Z+.6);
+blower(-32,Z,1);label('blower1','TWIN LOBE BLOWER',-32,3.1,Z);
+cyl(.3,.3,.6,M.orange,-20,9,Z);box(.3,.3,.3,M.orange,-20,9,Z+.42);label('plugdiv','PLUG DIVERTER',-20,9.8,Z);
+/* Bag dump station */
+box(2.2,1.7,1.8,M.blue,-30,4.5,2);box(1.9,1.2,.1,M.dark,-30,4.4,2.92);box(1.3,1.2,1.3,M.steel,-30,5.95,2);
+cyl(1.05,.3,1.5,M.glass,-30,2.9,2,null,true);cyl(1,.28,1.4,M.prod,-30,2.9,2).castShadow=false;ring(1.05,.07,M.steel,-30,3.65,2);
+cyl(.38,.38,.7,M.orange,-30,1.65,2,'z');gm(-30,1.65,2.58,'z',1);cyl(.25,.25,.5,M.steel,-30,1.2,2);legs(-30,2,1.7,3.7,.16);
+cyl(.9,.9,.6,M.blue,-34,1.1,2,'z');cyl(.4,.4,.8,M.navy,-34,1.1,2.9,'z');box(1.6,.2,1.4,M.dark,-34,.1,2.3);
+box(2.2,.2,1.7,M.navy,-30,1.7,6);box(2.2,.2,1.7,M.dark,-30,.1,6);
+[.5,-.5].forEach(s=>{const b=box(2.4,.1,.12,M.steel,-30,.9,6+s*.7);b.rotation.z=.6*s*2;const c=box(2.4,.1,.12,M.steel,-30,.9,6+s*.7);c.rotation.z=-.6*s*2;});
+[[-30.4,2.0],[-29.6,2.0],[-30.4,2.36],[-29.6,2.36],[-30,2.72]].forEach(p=>box(.75,.32,1.1,M.bag,p[0],p[1],6));
+label('dump','BAG DUMP HOPPER',-30,7,2);label('airlock','ROTARY AIRLOCK',-30,1.9,2.9);label('fan','CENTRIFUGAL FAN',-34,2.4,2);label('lift','HYD. SCISSOR LIFT',-30,3.3,6.4);
+/* Silo 1 with dense phase vessel */
+const setS1=vessel({x:-10,z:Z,r:3.5,y0:5,y1:9,y2:22,ro:.8,roof:'dome',legs:true,bands:4,level:.4});
+cyl(.9,.9,2.2,M.blue,-8,23.7,Z);cyl(1,1,.25,M.navy,-8,24.9,Z);cyl(.3,.3,.7,M.orange,-10,22.9,Z-2.2);
+for(let i=0;i<6;i++){const an=i*Math.PI/3+.5,m=cyl(.26,.26,.16,M.orange,-10+2.33*Math.cos(an),7.2,Z+2.33*Math.sin(an));m.lookAt(-10,9.6,Z);m.rotateX(Math.PI/2);const st=cyl(.06,.06,.3,M.steel,-10+2.5*Math.cos(an),7.2,Z+2.5*Math.sin(an));st.lookAt(-10,7.2,Z);st.rotateX(Math.PI/2);}
+cyl(1.25,1.25,.8,M.steel,-10,4.6,Z);cyl(.3,.3,.7,M.navy,-8.5,4.6,Z,'x');ring(1.25,.07,M.orange,-10,4.6,Z);
+const setDV=vessel({x:-10,z:Z,r:1.15,y0:1.05,y1:2.2,y2:3.7,ro:.3,roof:'dome',level:.6});
+cyl(.4,.4,.5,M.orange,-10,4.05,Z);cyl(1.18,1.18,.22,M.orange,-10,2.9,Z,null,true);
+label('silo1','STORAGE SILO',-10,17,Z+3.6);label('bvf','BIN VENT FILTER',-8,25.6,Z);label('relief','SILO RELIEF VALVE',-10,23.6,Z-2.2);
+label('pads','BIN FLOW PADS',-8.6,7.5,Z+2.4);label('bindis','BIN DISCHARGER',-8.3,5.2,Z+1);label('dense','DENSE PHASE VESSEL',-10,3,Z+1.4);
+/* Silo 2 with bag slitter, bag elevator, vacuum lifter */
+const setS2=vessel({x:4,z:Z,r:3,y0:5.2,y1:9,y2:18,ro:.6,roof:'flat',legs:true,bands:3,level:.55});
+cyl(.8,.8,.6,M.orange,4,4.85,Z);
+box(1.9,1.7,1.7,M.blue,5.1,19.05,-14.0);box(1.2,.5,1.2,M.navy,5.1,20.1,-14.0);box(.1,.9,1.0,M.dark,6.06,18.95,-14.4);cyl(.3,.3,1.7,M.white,2.3,19,Z+1);box(.5,.7,.4,M.navy,.85,13,Z);
+/* continuous vertical bag elevator: slim column, carriers on chains, infeed below, outfeed on the roof */
+const EX=9.2,EZ=-14.6,EH=20.4,EY0=1.0,EY1=18.75,EN=7,EP=4;
+[-.56,.56].forEach(o=>{box(.62,EH,.07,M.steel,EX,EH/2,EZ+o);box(.1,EH,.1,M.dark,EX+.3,EH/2,EZ+o*.86);});
+for(let y=1.2;y<EH;y+=2.4)box(.08,.12,1.12,M.steel,EX-.3,y,EZ);
+box(.9,.12,1.4,M.dark,EX,.06,EZ);box(.95,.55,1.3,M.dark,EX,EH+.28,EZ);cyl(.2,.2,.6,M.mblue,EX,EH+.3,EZ+.95,'z');box(.3,.3,.3,M.mblue,EX,EH+.3,EZ+.62);
+[[-1.0,-.95],[1.0,-.95],[-1.0,.95],[1.0,.95]].forEach(c=>box(.07,2.3,.07,M.yel,EX+c[0],1.15,EZ+c[1]));
+box(2.0,2.2,.03,M.fence,EX,1.15,EZ-.95);box(2.0,2.2,.03,M.fence,EX,1.15,EZ+.95);box(.03,1.0,1.9,M.fence,EX-1.0,.55,EZ);box(.03,.9,1.9,M.fence,EX-1.0,1.85,EZ);box(.03,.7,1.9,M.fence,EX+1.0,1.95,EZ);
+const carriers=[];for(let i=0;i<EN;i++){const g=new T3.Group();for(let f=0;f<5;f++)box(.78,.04,.07,M.dark,0,0,-.36+f*.18,g);box(.06,.3,.9,M.dark,-.36,.13,0,g);box(.8,.16,.5,M.sack,0,.1,0,g);g.position.set(EX,EY0,EZ);plant.add(g);carriers.push(g);}
+function rollerConv(x0,x1,y,z,legsOn){const len=Math.abs(x1-x0),xm=(x0+x1)/2;[-.38,.38].forEach(o=>box(len,.12,.05,M.steel,xm,y-.06,z+o));
+  for(let x=Math.min(x0,x1)+.12;x<Math.max(x0,x1);x+=.24)cyl(.05,.05,.72,M.steel,x,y-.05,z,'z',false,10);
+  if(legsOn)for(let x=Math.min(x0,x1)+.3;x<Math.max(x0,x1);x+=1.4)[-.36,.36].forEach(o=>box(.07,y-.1,.07,M.steel,x,(y-.1)/2,z+o));}
+rollerConv(9.9,14.8,EY0,EZ,true);rollerConv(6.1,8.75,EY1,EZ,false);box(.06,.06,.9,M.steel,7.4,EY1-.3,EZ);{const b=box(.07,1.9,.07,M.steel,8.3,EY1-1.0,EZ);b.rotation.z=.8;}
+const inBags=[0,1,2].map(()=>box(.8,.16,.5,M.sack,12,EY0+.09,EZ)),outBag=box(.8,.16,.5,M.sack,8,EY1+.09,EZ);
+/* vacuum tube lifter on a column-mounted jib arm, with operator and a pallet of 100 lb bags */
+const lifters=[];
+function bagLifter(o){const JX=o.x,JZ=o.z,JY=3.6;
+  box(1.5,.06,1.5,M.rub,JX,.03,JZ);box(.26,JY+.15,.26,M.rub,JX,(JY+.15)/2,JZ);box(.34,.5,.34,M.yel,JX,JY-.05,JZ);
+  const jib=new T3.Group();jib.position.set(JX,JY,JZ);plant.add(jib);
+  box(2.75,.22,.12,M.steel,1.3,0,0,jib);{const r=box(2.5,.035,.035,M.steel,1.25,.32,0,jib);r.rotation.z=-.2;}box(.2,.2,.2,M.rub,2.2,-.2,0,jib);
+  const jTube=mk(new T3.CylinderGeometry(.1,.1,1,14),M.rub,2.2,-1,0,jib);
+  const jHead=new T3.Group();jHead.position.set(2.2,-2,0);jib.add(jHead);
+  mk(new T3.CylinderGeometry(.07,.07,.3,10),M.white,0,.22,0,jHead);mk(new T3.CylinderGeometry(.22,.24,.09,18),M.rubber,0,.03,0,jHead);{const h=mk(new T3.CylinderGeometry(.025,.025,.34,8),M.rubber,0,.3,.2,jHead);h.rotation.x=Math.PI/2;}
+  const jBag=mk(new T3.BoxGeometry(o.bag[0],o.bag[1],o.bag[2]),M.sack,0,-.02-o.bag[1]/2,0,jHead);
+  const top=1.9,sm=x=>ease(Math.max(0,Math.min(1,x)));
+  lifters.push(t=>{const u=(t/o.period+o.phase)%1;
+    const sw=u<.3?0:u<.55?sm((u-.3)/.25):u<.8?1:1-sm((u-.8)/.2);
+    const hy=u<.1?top-(top-o.y0)*sm(u/.1):u<.3?o.y0+(top-o.y0)*sm((u-.1)/.2):u<.55?top:u<.7?top-(top-o.y1)*sm((u-.55)/.15):u<.8?o.y1+(top-o.y1)*sm((u-.7)/.1):top;
+    jib.rotation.y=o.th0+sw*(o.th1-o.th0);jHead.position.y=hy-JY;const len=(JY-.3)-(hy+.35);jTube.scale.y=len;jTube.position.y=-.3-len/2;jBag.visible=u>=.1&&u<.7;});}
+
+const sackCell=()=>{box(1.3,.14,1.1,M.wood,17.2,.07,-14.4);const pb=[];for(let l=0;l<5;l++)for(let i=0;i<(l===4?1:2);i++){const z=-14.4+(i?.27:-.27)*(l===4?0:1)+(l===4?-.27:0);pb.push({m:box(.8,.16,.5,(i+l)%2?M.sack:M.sack2,17.2,.14+.085+l*.165,z),x:17.2,z,top:.305+l*.165,yaw:0});}
+  feedStation({conv:true,col:[15.8,-16.3],pal:[17.2,-14.4],half:[.65,.55],bags:pb,bag:[.8,.16,.5],drop:[14.4,EZ],dropY:EY0+.01,stand:[14.55,-15.28],standN:[14.55,-13.92],period:2*EP,phase:.9,k0:5});};
+blower(-4.2,-9,1.6);cyl(.28,.28,.7,M.orange,4,1.6,-9,'x');
+label('silo2','STORAGE SILO',4,13.5,Z+3.1);label('slitter','BAG SLITTER',5.1,20.8,-14);label('sock2','VENT SOCK',2.3,20.2,Z+1);label('level','LEVEL CONTROL',.85,13.7,Z);
+label('elev','VERTICAL BAG ELEVATOR',9.2,6,-14.6);label('vaclift','VACUUM BAG LIFTER',15.8,4.2,-16.3);label('infeed','INFEED ROLLER CONVEYOR',12.2,1.5,-15.1);label('pal3','PALLET OF 100 LB BAGS',17.2,1.3,-15.1);label('outfeed','OUTFEED CONVEYOR',7.5,19.3,-14.2);label('sweep','SWEEP VALVE',4.9,4.9,Z+.9);label('inj','LINE INJECTOR',4,2.4,-9);label('blower2','TWIN LOBE BLOWER',-4.2,3.1,-9);
+/* Day bins with cyclones */
+const setB=[24,29,34].map((x,i)=>vessel({x,z:Z,r:1.8,y0:8.6,y1:11,y2:15,ro:.35,roof:'flat',legs:true,legT:.2,level:.45+.1*i}));
+/* cyclone: tangential inlet near the top, product spirals down the wall to the bin, dusty air leaves up the centre through the vortex finder */
+const cyclones=[];
+function cyclone(cx,fname){const cz=Z,N=340,NC=46,h=i=>{const v=Math.sin(i*12.9898)*43758.5453;return v-Math.floor(v);};
+  cyl(1,1,1.8,M.glass,cx,20.2,cz,null,true);cyl(1,.35,3.6,M.glass,cx,17.5,cz,null,true);cyl(1,1,.12,M.steel,cx,21.15,cz);ring(1,.06,M.steel,cx,19.3,cz);ring(.4,.06,M.steel,cx,15.7,cz);
+  box(.95,.56,.4,M.glass,cx-.98,20.6,cz+.8);[-1.45,-.52].forEach(o=>box(.05,.66,.5,M.steel,cx+o,20.6,cz+.8));
+  cyl(.3,.3,1.1,M.steel,cx,20.65,cz,null,true);
+  const sw=new T3.InstancedMesh(new T3.IcosahedronGeometry(1,0),M.prod,N);sw.frustumCulled=false;sw.visible=false;plant.add(sw);
+  const core=new T3.InstancedMesh(new T3.IcosahedronGeometry(1,0),new T3.MeshBasicMaterial({color:0xf2a25c}),NC);core.frustumCulled=false;core.visible=false;plant.add(core);
+  const p0=-.6435;
+  cyclones.push(t=>{const f=FLOWS[fname],on=!!(f&&f.on&&(f.steady||(t-f.tOn)*f.speed>=f.L));sw.visible=core.visible=on;if(!on)return;
+    for(let i=0;i<N;i++){const u=(h(i+1)+t*.2)%1,y=20.78-5.08*u+(h(i+77)-.5)*.2,wall=y>=19.3?1:.35+.65*Math.max(0,(y-15.7)/3.6),r=Math.max(.1,wall*(.93-.13*h(i+191))),ph=p0+6.2832*(3*u+2.6*u*u)+(h(i+333)-.5)*.75;
+      dum.position.set(cx+r*Math.sin(ph),y,cz+r*Math.cos(ph));dum.quaternion.identity();dum.scale.setScalar(.045*(.65+.7*h(i+555)));dum.updateMatrix();sw.setMatrixAt(i,dum.matrix);}
+    for(let i=0;i<NC;i++){const u=(h(i+900)+t*.45)%1,y=16.6+4.5*u,r=.1+.1*h(i+950),ph=6.2832*4*u+h(i+970)*6.2832;
+      dum.position.set(cx+r*Math.sin(ph),y,cz+r*Math.cos(ph));dum.scale.setScalar(.028);dum.updateMatrix();core.setMatrixAt(i,dum.matrix);}
+    sw.instanceMatrix.needsUpdate=true;core.instanceMatrix.needsUpdate=true;dum.scale.setScalar(1);});}
+cyclone(29,'cinA');cyclone(34,'cinB');
+box(.95,.95,.95,M.steel,24,15.65,Z);cyl(.28,.28,1.5,M.white,25.1,15.9,Z+.5);
+cyl(.3,.3,.6,M.orange,24.7,23,Z,'x');box(.3,.3,.3,M.orange,24.7,23,Z+.42);cyl(.3,.3,.14,M.orange,34,23.9,-13.6);
+label('flap','FLAP DIVERTER',24.7,23.9,Z);label('cycin','TANGENTIAL INLET',27,21.3,Z+.8);label('cycout','DUSTY AIR OUTLET',29,22.6,Z-.9);label('cyc','CYCLONE SEPARATOR',29,20.4,Z+1.2);label('cyc2','CYCLONE SEPARATOR',34,20.4,Z+1.2);
+label('target','TARGET BOX',24,16.6,Z+.6);label('sock1','VENT SOCK',25.1,17.2,Z+.5);label('bfly','BUTTERFLY VALVE',34,24.6,-13.6);
+label('bin1','DAY BIN',24,13,Z+1.9);label('bin2','DAY BIN',29,13,Z+1.9);label('bin3','DAY BIN',34,13,Z+1.9);
+/* Feeders, air slide, weigh hopper */
+cyl(.32,.32,2.9,M.steel,29.9,8.0,Z,'x');gm(28.25,8.0,Z,'x',-1);cyl(.22,.22,1.0,M.steel,31.05,7.4,Z);
+cyl(.32,.32,2.9,M.steel,33.1,8.0,Z,'x');gm(34.75,8.0,Z,'x',1);cyl(.22,.22,1.0,M.steel,31.95,7.4,Z);
+(function(){const a=V(24,8.35,Z),b=V(30.55,7.05,Z),m=box(a.distanceTo(b),.3,.55,M.pipe,(a.x+b.x)/2,(a.y+b.y)/2,Z);m.rotation.z=Math.atan2(b.y-a.y,b.x-a.x);})();
+const setWH=vessel({x:31.5,z:Z,r:1.3,y0:3.7,y1:5.2,y2:6.8,ro:.3,roof:'flat',level:.3});
+[0,2.1,4.2].forEach(a=>cyl(.16,.16,.3,M.orange,31.5+1.55*Math.cos(a+.5),6.75,Z+1.55*Math.sin(a+.5)));
+ring(1.6,.09,M.steel,31.5,6.55,Z);[[-1.15,-1.15],[1.15,-1.15],[-1.15,1.15],[1.15,1.15]].forEach(c=>box(.16,6.5,.16,M.steel,31.5+c[0],3.25,Z+c[1]));
+box(.9,.22,.9,M.orange,31.5,3.5,Z);cyl(.3,.3,.5,M.steel,31.5,3.15,Z);cyl(.4,.4,.7,M.orange,31.5,2.55,Z,'z');gm(31.5,2.55,Z+.58,'z',1);cyl(.24,.24,1.0,M.steel,31.5,1.7,Z);box(.75,.5,.5,M.steel,31.5,1.02,Z);
+blower(26.6,Z,1);
+label('screw','SCREW FEEDER',33.3,8.7,Z+.5);label('screw2','SCREW FEEDER',29.7,8.7,Z+.5);label('airslide','AIR SLIDE',26.8,8.2,Z+.5);
+label('weigh','WEIGH HOPPER',31.5,5.9,Z+1.5);label('loadcell','LOAD CELL',33.1,6.9,Z+.4);label('gate','SLIDE GATE',31.5,3.6,Z+.8);label('airlock2','ROTARY AIRLOCK',31.5,2.6,Z+1.1);label('blower4','TWIN LOBE BLOWER',26.6,3.1,Z);label('p7l','DILUTE PHASE LINE',40,9,Z+.4);
+/* Bag filter */
+box(2.7,3.6,2.7,M.steel,33,6.8,6);box(2.8,1,2.8,M.blue,33,9.1,6);
+(function(){const m=new T3.Mesh(new T3.CylinderGeometry(1.9,.32,2.4,4,1),M.steel);m.rotation.y=Math.PI/4;m.position.set(33,3.8,6);add(m);})();
+[[-1.25,-1.25],[1.25,-1.25],[-1.25,1.25],[1.25,1.25]].forEach(c=>box(.18,5,.18,M.steel,33+c[0],2.5,6+c[1]));
+cyl(.6,.6,1.3,M.navy,33,.65,6);cyl(.9,.9,.6,M.blue,29.3,1.1,6,'z');cyl(.4,.4,.8,M.navy,29.3,1.1,6.9,'z');box(1.6,.2,1.6,M.dark,29.3,.1,6.3);
+pipe([[31.6,9.1,6],[29.3,9.1,6],[29.3,2,6]],.8,.22,M.airpipe);
+label('bagfilter','BAG FILTER',33,10.2,6);label('fan2','EXHAUST FAN',29.3,2.4,6.4);
+/* Loadout silo, telescopic spout, bulk tanker */
+const LX=46,LZ=Z;
+const setS3=vessel({x:LX,z:LZ,r:2.2,y0:7.6,y1:10,y2:15.5,ro:.55,roof:'dome',level:.6});frame(LX,LZ,5.2,5.2,10.1,M.blue,.22);
+cyl(.55,.55,1.5,M.blue,LX+1.1,16.6,LZ);cyl(.62,.62,.18,M.navy,LX+1.1,17.44,LZ);
+/* telescopic loading spout: drive head with dust fan and control box, see-through bellows over stacked inner cones, yellow outlet skirt */
+M.bellows=new T3.MeshStandardMaterial({color:0x0b45b8,metalness:.1,roughness:.6,transparent:true,opacity:.62,side:T3.DoubleSide,depthWrite:false});
+(function(){const sx=LX,sz=LZ;
+  cyl(.78,.78,.1,M.blue,sx,7.52,sz);cyl(.6,.6,.5,M.steel,sx,7.22,sz);[0,2.1,4.2].forEach(a=>cyl(.17,.17,.46,M.steel,sx+.62*Math.cos(a+.6),7.22,sz+.62*Math.sin(a+.6)));cyl(.7,.7,.08,M.blue,sx,6.95,sz);
+  box(1.7,.12,.14,M.blue,sx+.85,7.42,sz+.5);box(.5,.62,.22,M.white,sx+1.75,7.3,sz+.5);cyl(.012,.012,1.5,M.dark,sx+1.75,6.25,sz+.5);box(.1,.3,.06,M.white,sx+1.75,5.4,sz+.5);
+  cyl(.42,.42,.24,M.blue,sx-1.2,7.75,sz+.25,'z');cyl(.2,.2,.5,M.blue,sx-1.2,7.75,sz+.62,'z');box(.6,.26,.24,M.blue,sx-.75,7.45,sz+.25);box(.3,.5,.24,M.blue,sx-1.5,8.1,sz+.25);
+  const y0=4.95,y1=6.9,n=13,h=(y1-y0)/n;for(let i=0;i<n;i++)cyl(i%2?.64:.52,i%2?.52:.64,h,M.bellows,sx,y1-h*(i+.5),sz,null,true,28);
+  for(let i=0;i<4;i++)cyl(.4,.27,.46,M.white,sx,6.62-i*.48,sz,null,true,24);
+  [0,2.1,4.2].forEach(a=>cyl(.012,.012,y1-y0,M.dark,sx+.7*Math.cos(a),(y0+y1)/2,sz+.7*Math.sin(a)));
+  cyl(.64,.64,.5,M.blue,sx,4.7,sz);ring(.66,.04,M.blue,sx,4.95,sz);ring(.66,.04,M.blue,sx,4.45,sz);
+  cyl(.52,.82,.42,M.yel,sx,4.22,sz,null,true,32);ring(.82,.035,M.yel,sx,4.02,sz);})();
+function truck(sx,sz,d){const tk=new T3.Mesh(new T3.CylinderGeometry(1.4,1.4,7,36),M.steel);tk.rotation.z=Math.PI/2;tk.position.set(sx+.7*d,2.5,sz);add(tk);
+  [-2.8,4.2].forEach(o=>{const c=new T3.Mesh(new T3.SphereGeometry(1.4,28,16),M.steel);c.scale.x=.45;c.position.set(sx+o*d,2.5,sz);add(c);});
+  [-1.5,.7,2.9].forEach(o=>cyl(.28,.28,.2,M.navy,sx+o*d,3.95,sz));ring(1.41,.05,M.orange,sx+.7*d,2.5,sz).rotation.set(0,Math.PI/2,0);
+  box(9.2,.3,1.6,M.dark,sx-.4*d,.95,sz);box(1.9,2.2,2.3,M.navy,sx-5.6*d,2,sz);box(1.2,.9,2.1,M.pipe,sx-5.95*d,2.55,sz);
+  [-5.6,1.8,3.3].forEach(o=>[-1,1].forEach(q=>cyl(.55,.55,.4,M.rubber,sx+o*d,.55,sz+q*.95,'z')));}
+truck(-25,12,1);truck(LX+.7,LZ,-1);
+box(1.3,1.1,1.1,M.blue,-34.5,.55,12);cyl(.35,.35,.9,M.navy,-34.5,1.4,12,'x');
+pipe([[-33.8,.9,12.4],[-32.6,.5,13.4],[-28.5,.5,13.4],[-27.9,1.4,12.6]],.5,.1,M.rubber);
+cyl(.3,.3,.4,M.orange,-18.5,1.2,12,'x');
+label('silo3','LOADOUT SILO',LX,13,LZ+2.3);label('spout','TELESCOPIC LOADING SPOUT',LX+.7,5.9,LZ+.6);label('spfan','DUST EXTRACTION FAN',LX-1.2,8.3,LZ+.5);label('tanker','BULK TANKER',-24.3,4.3,13);label('tanker2','BULK TANKER',LX+2.6,4.3,LZ+1);label('bvf3','BIN VENT FILTER',LX+1.1,17.7,LZ);
+label('comp','COMPRESSOR',-34.5,2,12);label('qrc','QUICK RELEASE COUPLING',-18.5,1.9,12);
+/* Mechanical conveyors: two ground-level manual feed hoppers lifting into the buffer silo */
+function shearCone(rt,rb,h,mat,x0,yc,z,off,open){const g=new T3.CylinderGeometry(rt,rb,h,36,1,!!open);g.applyMatrix4(new T3.Matrix4().set(1,off/h,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1));g.computeVertexNormals();const m=new T3.Mesh(g,mat);m.position.set(x0+off/2,yc,z);return add(m);}
+function groundHopper(x,z,off){ /* offset hopper: outlet sits over the conveyor inlet, wall on the conveyor side is vertical so the tube clears it */
+  shearCone(.75,.2,.7,M.steel,x,.97,z,off,true);ring(.75,.05,M.steel,x+off,1.32,z);shearCone(.71,.18,.64,M.prod,x,.98,z,off*.97).castShadow=false;legs(x+off,z,.98,1.32,.09);cyl(.2,.2,.2,M.steel,x,.53,z);cyl(.26,.26,.05,M.yel,x,.6,z);for(let k=-3;k<=3;k++){const dx=k*.2,L=Math.sqrt(.75*.75-dx*dx);strut(V(x+off+dx,1.34,z-L),V(x+off+dx,1.34,z+L),.03,'steel');}}
+function pallet(x,z,layers,top){box(1.25,.14,1.05,M.wood,x,.07,z);const mats=[M.sack,M.sack2],out=[];
+  for(let l=0;l<layers;l++){const n=(l===layers-1)?top:4;for(let i=0;i<n;i++){const alt=l%2,bx=alt?.42:.62,bz=alt?.62:.42;
+    const px=alt?((i%2?.22:-.22)):((i%2?.31:-.31)),pz=alt?((i<2?-.27:.27)*1.15):((i<2?-.22:.22));
+    out.push({m:box(bx*.96,.13,bz*.96,mats[(i+l)%2],x+px,.14+.065+l*.135,z+pz),x:x+px,z:z+pz,top:.27+l*.135,yaw:alt?Math.PI/2:0});}}return out;}
+function mk(geo,mat,x,y,z,par){const m=new T3.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;par.add(m);return m;}
+function worker(x,z,face,noBag){const g=new T3.Group();g.position.set(x,0,z);g.rotation.y=face;plant.add(g);
+  [-.11,.11].forEach(s=>{mk(new T3.CylinderGeometry(.085,.075,.86,12),M.navy,0,.45,s,g);mk(new T3.BoxGeometry(.26,.08,.12),M.rubber,.05,.04,s,g);});
+  mk(new T3.BoxGeometry(.26,.6,.44),M.vest,0,1.18,0,g);mk(new T3.CylinderGeometry(.06,.06,.1,10),M.skin,0,1.52,0,g);
+  mk(new T3.SphereGeometry(.12,16,12),M.skin,0,1.65,0,g);
+  const hat=mk(new T3.SphereGeometry(.135,16,8,0,Math.PI*2,0,Math.PI/2),M.white,0,1.68,0,g);mk(new T3.CylinderGeometry(.17,.17,.02,16),M.white,.03,1.68,0,g);
+  const piv=new T3.Group();piv.position.set(.1,1.4,0);g.add(piv);
+  [-.25,.25].forEach(s=>{const a=mk(new T3.CylinderGeometry(.055,.05,.56,10),M.vest,.28,0,s,piv);a.rotation.z=Math.PI/2;});
+  const bag=noBag?null:mk(new T3.BoxGeometry(.62,.15,.42),M.sack,.66,.02,0,piv);if(bag)bag.rotation.z=-.75;else piv.rotation.z=.12;
+  workers.push({piv,bag,ph:workers.length*1.7});}
+
+/* operator-driven bag handling: walk the lifter to the pallet, pick a bag, guide it to the hopper, slit and empty it, bin the empty bag */
+const stations=[],sv=V(0,0,0);
+function seg(m,a,b){sv.copy(b).sub(a);const l=sv.length()||1e-4;m.position.copy(a).addScaledVector(sv,.5);m.quaternion.setFromUnitVectors(UP,sv.multiplyScalar(1/l));m.scale.set(1,l,1);}
+function rigWorker(){const g=new T3.Group();plant.add(g);
+  const legs=[-.11,.11].map(s=>{const h=new T3.Group();h.position.set(0,.9,s);g.add(h);mk(new T3.CylinderGeometry(.085,.075,.86,12),M.navy,0,-.45,0,h);mk(new T3.BoxGeometry(.26,.08,.12),M.rubber,.05,-.86,0,h);return h;});
+  const up=new T3.Group();up.position.set(0,.9,0);g.add(up);
+  mk(new T3.BoxGeometry(.26,.6,.44),M.vest,0,.28,0,up);mk(new T3.CylinderGeometry(.06,.06,.1,10),M.skin,0,.62,0,up);mk(new T3.SphereGeometry(.12,16,12),M.skin,0,.75,0,up);
+  mk(new T3.SphereGeometry(.135,16,8,0,Math.PI*2,0,Math.PI/2),M.white,0,.78,0,up);mk(new T3.CylinderGeometry(.17,.17,.02,16),M.white,.03,.78,0,up);
+  const arms=[-1,1].map(s=>({s,a:mk(new T3.CylinderGeometry(.055,.05,1,10),M.vest,0,0,0,up),b:mk(new T3.CylinderGeometry(.048,.042,1,10),M.vest,0,0,0,up),h:mk(new T3.SphereGeometry(.05,10,8),M.skin,0,0,0,up)}));
+  const S=V(0,0,0),T=V(0,0,0),D=V(0,0,0),N=V(0,0,0),El=V(0,0,0),L=.32;
+  return {g,up,legs,arms,reach(i,world){const A=arms[i];S.set(.02,.5,A.s*.25);T.copy(world);up.worldToLocal(T);D.copy(T).sub(S);const d=D.length()||1e-4;D.multiplyScalar(1/d);
+    const hh=Math.sqrt(Math.max(0,L*L-d*d/4));N.set(-.2,-1,A.s*.5);N.addScaledVector(D,-N.dot(D)).normalize();El.copy(S).addScaledVector(D,d/2).addScaledVector(N,hh);seg(A.a,S,El);seg(A.b,El,T);A.h.position.copy(T);}};}
+function feedStation(o){const JX=o.col[0],JZ=o.col[1],JY=3.6,P=o.period,bags=o.bags,N=bags.length,G=o.drop,px=o.pal[0],pz=o.pal[1],hw=o.half||[.625,.525],bg=o.bag||[.62,.15,.42],slit=!o.conv,yG0=o.dropY||1.36;
+  const fm=G[0]<px?1:-1; /* which way the hopper lies from the pallet; angles below are worked out as if it lay to the west */
+  const K=slit?{tr:.17,lw0:.09,lw1:.22,at:.245,l0:.27,l1:.36,c0:.36,c1:.56,u0:.39,u1:.5,d0:.56,d1:.62,rel:.87,r0:.87,r1:.96,hLow:1.3,hOver:1.62}:{tr:.22,lw0:.12,lw1:.3,at:.33,l0:.36,l1:.48,c0:.48,c1:.8,u0:.5,u1:.6,d0:.8,d1:.9,rel:.9,r0:.92,r1:1,hLow:1.42,hOver:1.42};
+  box(1.5,.06,1.5,M.rub,JX,.03,JZ);box(.26,JY+.15,.26,M.rub,JX,(JY+.15)/2,JZ);box(.34,.5,.34,M.yel,JX,JY-.05,JZ);
+  const jib=new T3.Group();jib.position.set(JX,JY,JZ);plant.add(jib);
+  box(2.95,.22,.12,M.steel,1.4,0,0,jib);{const r=box(2.7,.035,.035,M.steel,1.35,.33,0,jib);r.rotation.z=-.2;}
+  const car=new T3.Group();jib.add(car);box(.26,.2,.24,M.rub,0,-.2,0,car);
+  const jTube=mk(new T3.CylinderGeometry(.1,.1,1,14),M.rub,0,-1,0,car);
+  const jHead=new T3.Group();car.add(jHead);const hz0=bg[2]/2+.21;
+  mk(new T3.CylinderGeometry(.07,.07,.3,10),M.white,0,.22,0,jHead);mk(new T3.CylinderGeometry(.22,.24,.09,18),M.rubber,0,.03,0,jHead);
+  {const h=mk(new T3.CylinderGeometry(.022,.022,hz0-.06,8),M.rubber,0,.1,(hz0+.06)/2,jHead);h.rotation.x=Math.PI/2;const c=mk(new T3.CylinderGeometry(.024,.024,.44,8),M.yel,0,.1,hz0,jHead);c.rotation.z=Math.PI/2;}
+  const jBag=mk(new T3.BoxGeometry(bg[0],bg[1],bg[2]),M.sack,0,0,0,jHead);
+  const w=rigWorker();let fly,mound,knife,BX=0,BZ=0;const pile=[];
+  if(slit){BX=o.bin[0];BZ=o.bin[1];fly=mk(new T3.BoxGeometry(.62,.035,.42),M.sack,0,0,0,plant);
+    mound=mk(new T3.SphereGeometry(1,18,10),M.prod,G[0],yG0+.01,G[1],plant);mound.castShadow=false;
+    knife=mk(new T3.BoxGeometry(.025,.13,.02),M.dark,0,-.08,0,w.arms[1].h);
+    box(.74,.03,.56,M.steel,BX,.015,BZ);[[-.36,0,.03,.56],[.36,0,.03,.56],[0,-.27,.74,.03],[0,.27,.74,.03]].forEach(q=>box(q[2],.62,q[3],M.steel,BX+q[0],.33,BZ+q[1]));
+    for(let i=0;i<N;i++){const m=box(.6,.03,.42,i%2?M.sack:M.sack2,BX+((i*37)%7-3)*.01,.05+i*.031,BZ+((i*53)%5-2)*.01);m.rotation.y=((i*29)%9-4)*.04;pile.push(m);}}
+  const hL=V(0,0,0),hR=V(0,0,0),p=V(0,0,0),fp=V(0,0,0);
+  const sm=(u,a,b)=>ease((u-a)/(b-a)),dE=x=>x<=0||x>=1?0:16*x*x*(1-x)*(1-x);
+  stations.push(t=>{const q=t/P+o.phase,cy=Math.floor(q),u=q-cy,k=(((cy-o.k0)%N)+N)%N,b=bags[N-1-k];
+    /* where the operator stands to reach this bag: the hopper side, the south side or the north side of the pallet */
+    let sx=px-fm*(hw[0]+.28),sz=b.z,aS=Math.PI,rS=Math.abs(b.x-sx),WH=o.stand;
+    {const d=Math.abs(b.z-(pz-hw[1]-.28));if(d<rS-.02){rS=d;sx=b.x;sz=pz-hw[1]-.28;aS=1.5*Math.PI;}}
+    {const d=Math.abs(pz+hw[1]+.28-b.z);if(d<rS-.02){rS=d;sx=b.x;sz=pz+hw[1]+.28;aS=.5*Math.PI;if(o.standN)WH=o.standN;}}
+    const a0=Math.atan2(WH[1]-G[1],fm*(WH[0]-G[0])),aH=a0<0&&aS>1?a0+2*Math.PI:a0,rH=Math.hypot(WH[0]-G[0],WH[1]-G[1]);
+    const c=u<K.tr?1-sm(u,0,K.tr):u<K.c0?0:u<K.c1?sm(u,K.c0,K.c1):1,mv=u<K.tr?-dE(u/K.tr):dE((u-K.c0)/(K.c1-K.c0));
+    const hx=b.x+(G[0]-b.x)*c,hz=b.z+(G[1]-b.z)*c,a=aS+(aH-aS)*c,r=rS+(rH-rS)*c,wx=hx+fm*r*Math.cos(a),wz=hz+r*Math.sin(a);
+    const defl=slit?1-.75*sm(u,.68,.84):1,yB=b.top+.02,yG=yG0+bg[1]*defl+.02,hLow=Math.max(K.hLow,yB+.3),hOver=Math.max(K.hOver,hLow);
+    const hy=u<K.lw0?hOver:u<K.lw1?hOver+(yB-hOver)*sm(u,K.lw0,K.lw1):u<K.l0?yB:u<K.l1?yB+(hLow-yB)*sm(u,K.l0,K.l1):u<K.u0?hLow:u<K.u1?hLow+(hOver-hLow)*sm(u,K.u0,K.u1):u<K.d0?hOver:u<K.d1?hOver+(yG-hOver)*sm(u,K.d0,K.d1):u<K.r0?yG:yG+(hOver-yG)*sm(u,K.r0,K.r1);
+    const th=Math.atan2(-(hz-JZ),hx-JX);jib.rotation.y=th;car.position.x=Math.hypot(hx-JX,hz-JZ);
+    jHead.position.y=hy-JY;const len=(JY-.3)-(hy+.35);jTube.scale.y=len;jTube.position.y=-.3-len/2;
+    const psi=Math.atan2(wx-hx,wz-hz);jHead.rotation.y=psi-th;
+    jBag.visible=u>=K.at&&u<K.rel;jBag.scale.y=defl;jBag.position.y=-.02-bg[1]/2*defl;jBag.rotation.y=b.yaw-psi;
+    for(let i=0;i<N;i++){bags[i].m.visible=i<N-1-k||(i===N-1-k&&u<K.at);if(slit)pile[i].visible=i<k||(i===k&&u>=.95);}
+    /* operator: follows the lifter head, mostly facing it, legs swing with distance walked */
+    let fx=hx-wx,fz=hz-wz;const fl=Math.hypot(fx,fz)||1,tx=WH[0]-sx,tz=WH[1]-sz,tl=Math.hypot(tx,tz)||1;fx=fx/fl+tx/tl*mv*.6;fz=fz/fl+tz/tl*mv*.6;
+    const sw=Math.sin(c*tl/1.3*2*Math.PI)*.42*Math.abs(mv);w.legs[0].rotation.z=sw;w.legs[1].rotation.z=-sw;
+    w.g.position.set(wx,-.9*(1-Math.cos(sw)),wz);w.g.rotation.y=Math.atan2(-fz,fx);
+    jib.updateMatrixWorld(true);hL.set(-.15,.1,hz0);jHead.localToWorld(hL);hR.set(.15,.1,hz0);jHead.localToWorld(hR);
+    w.up.rotation.z=-Math.max(0,Math.min(.9,(1.15-hL.y)*.9));
+    if(slit){const mo=sm(u,.67,.75)*(1-sm(u,.76,.92));mound.visible=mo>.01;mound.scale.set(.44*(.6+.4*mo),.11*mo+.001,.36*(.6+.4*mo));mound.rotation.y=b.yaw;
+      const fv=Math.max(0,Math.min(1,(u-.87)/.08)),fe=ease(fv);fp.set(G[0]+(BX-G[0])*fe,yG0+.06+(.07+k*.031-yG0-.06)*fe+1.4*fe*(1-fe),G[1]+(BZ-G[1])*fe);
+      fly.visible=u>=.87&&u<.95;fly.position.copy(fp);fly.rotation.set(0,b.yaw+fe*1.2,Math.sin(fe*Math.PI)*.5);
+      const ws=sm(u,.615,.64)*(1-sm(u,.7,.73));if(ws>0){const v=Math.max(0,Math.min(1,(u-.64)/.06)),ax=Math.cos(b.yaw),az=-Math.sin(b.yaw),qx=Math.sin(b.yaw),qz=Math.cos(b.yaw),sg=(qx*(wx-hx)+qz*(wz-hz))<0?-1:1;
+        p.set(hx+ax*(-.26+.52*v)+qx*sg*.17,yG0+.19,hz+az*(-.26+.52*v)+qz*sg*.17);hR.lerp(p,ws);}
+      knife.visible=ws>.5;
+      const wt=sm(u,.845,.87)*(1-sm(u,.895,.93));if(wt>0){p.copy(fp);p.y+=.03;hR.lerp(p,wt);}}
+    w.g.updateMatrixWorld(true);w.reach(0,hL);w.reach(1,hR);});}
+groundHopper(-4.2,12,-.55);groundHopper(7.6,12,.55);sackCell();
+/* aero mechanical conveyor: two equal tubes, discs on a rope carry product up the front tube and return empty down the back tube */
+const AC=[[-4.2,.3,12],[.6,9.3,12]],AR=[[.229,9.498,12],[-4.571,.498,12]];
+pipe(AC,1,.15);pipe(AR,1,.15);pipe(AC,1,.012,M.dark);pipe(AR,1,.012,M.dark);
+{const d=V(4.8,9,0).normalize(),q=new T3.Quaternion().setFromUnitVectors(UP,d);
+ const hd=box(.85,.7,.5,M.steel,.415+d.x*.25,9.4+d.y*.25,12);hd.quaternion.copy(q);const ft=box(.85,.42,.5,M.steel,-4.385-d.x*.02,.4-d.y*.02,12);ft.quaternion.copy(q);
+ cyl(.18,.18,.5,M.navy,.415+d.x*.25,9.4+d.y*.25,12.5,'z');
+ [.3,.62].forEach(f=>{const m=box(.42,.05,.05,M.steel,-4.385+4.8*f,.4+9*f,12);m.quaternion.copy(q);});}
+const setS4=vessel({x:1.5,z:12,r:1.5,y0:4.0,y1:5.6,y2:8.0,ro:.3,roof:'flat',level:.5});frame(1.5,12,3.1,3.1,5.7,M.steel,.16);
+cyl(.16,.16,1.0,M.steel,.9,8.65,12);
+const spA=V(7.6,.3,12),spB=V(2.55,9.1,12);pipe([[spA.x,spA.y,spA.z],[spB.x,spB.y,spB.z]],1,.17);box(.5,.4,.5,M.steel,7.65,.3,12);
+const helix=(function(){const L=spA.distanceTo(spB),pts=[];for(let i=0;i<=260;i++){const t=i/260,a=t*L*6.5;pts.push(V(.105*Math.cos(a),t*L,.105*Math.sin(a)));}
+  const h=new T3.Mesh(new T3.TubeGeometry(new T3.CatmullRomCurve3(pts),620,.032,5,false),M.dark);const g=new T3.Group();g.add(h);g.position.copy(spA);g.quaternion.setFromUnitVectors(UP,spB.clone().sub(spA).normalize());plant.add(g);return h;})();
+(function(){const d=spB.clone().sub(spA).normalize(),c=spB.clone().addScaledVector(d,.45);cyl(.22,.22,.7,M.navy,c.x,c.y,c.z).quaternion.setFromUnitVectors(UP,d);})();
+cyl(.16,.16,.9,M.steel,2.35,8.6,12);
+
+
+feedStation({col:[-5.8,10.5],pal:[-7.73,11.55],bags:pallet(-7.73,11.55,5,2),drop:[-5.1,11.78],stand:[-5.57,11.25],bin:[-6.2,12.9],period:13,phase:.9885,k0:8});{const pb=pallet(11.13,11.55,5,3),n=pb.length;[pb[n-3],pb[n-2]]=[pb[n-2],pb[n-3]];feedStation({col:[9.2,10.5],pal:[11.13,11.55],bags:pb,drop:[8.5,11.78],stand:[8.97,11.25],bin:[9.6,12.9],period:13,phase:.5385,k0:8});}
+label('aero','AERO MECHANICAL CONVEYOR',-2.3,5.2,12.6);label('spiral','SPIRAL CONVEYOR',5.4,5,12.4);label('silo4','BUFFER SILO',1.5,7,13.6);
+label('feedhop','MANUAL FEED HOPPER',-4.75,1.75,12.8);label('feedhop2','MANUAL FEED HOPPER',8.15,1.75,12.8);label('pal1','PALLET OF 50 LB BAGS',-7.73,1.1,12.2);label('pal2','PALLET OF 50 LB BAGS',11.13,1.1,12.2);label('vl1','VACUUM BAG LIFTER',-5.8,4.2,10.5);label('vl2','VACUUM BAG LIFTER',9.2,4.2,10.5);
+
+/* ---------- access, structure and supports ---------- */
+ladder(-10,-12,.5,.2,22,3.5);railRing(-10,-12,3.3,22.06);bracing(-10,-12,3.5*.67,1,8.6);cyl(.42,.42,.14,M.steel,-10.8,22.75,-13.6);
+ladder(4,-12,2.5,.2,18,3);railRing(4,-12,2.86,18.14);bracing(4,-12,3*.67,1,8.6);cyl(.4,.4,.14,M.steel,3.2,18.22,-10.6);
+bracing(1.5,12,1.55,3.0,5.5);
+(function(){const x0=21.9,x1=36.1,z0=-14.5,z1=-9.5,y=11;const gt=TX.grate.clone();gt.needsUpdate=true;gt.repeat.set(28,10);
+  const pm=new T3.Mesh(new T3.BoxGeometry(x1-x0,.08,z1-z0),new T3.MeshStandardMaterial({map:gt,color:0xffffff,metalness:.5,roughness:.6}));pm.position.set((x0+x1)/2,y-.04,(z0+z1)/2);pm.castShadow=true;pm.receiveShadow=true;plant.add(pm);
+  [[x0,z0,x1,z0],[x1,z0,x1,z1],[x1,z1,x0,z1],[x0,z1,x0,z0]].forEach(e=>{strut(V(e[0],y-.18,e[1]),V(e[2],y-.18,e[3]),.2,'steel');});
+  railLine(x0,z1,x1,z1,y);railLine(x1,z1,x1,z0,y);railLine(x0,z0,x0,z1,y);railLine(x0,z0,x1-1.3,z0,y);
+  [x0,26.6,31.4,x1].forEach(x=>[z0,z1].forEach(z=>slab(x,(y-.28)/2,z,.24,y-.28,.24,'steel')));
+  [[x0,26.6],[31.4,x1]].forEach(e=>[z0,z1].forEach(z=>{strut(V(e[0],.4,z),V(e[1],y-.5,z),.07,'steel');strut(V(e[0],y-.5,z),V(e[1],.4,z),.07,'steel');}));
+  /* stair up the back */
+  const sx0=x1-.6,sx1=sx0-14,sz=z0-.62;[-.45,.45].forEach(o=>{strut(V(sx0,y-.1,sz+o),V(sx1,0,sz+o),.14,'steel');strut(V(sx0,y+1.0,sz+o),V(sx1,1.05,sz+o),.045,'yel');
+    for(let k=0;k<=7;k++){const f=k/7;strut(V(sx0+(sx1-sx0)*f,y*(1-f),sz+o),V(sx0+(sx1-sx0)*f,y*(1-f)+1.05,sz+o),.04,'yel');}});
+  for(let k=1;k<48;k++){const f=k/48;slab(sx0+(sx1-sx0)*f,y*(1-f),sz,.3,.04,.9,'steel');}
+  slab(x1-.65,y-.04,z0-.6,1.3,.08,1.2,'steel');railLine(x1-1.3,z0-1.2,x1,z0-1.2,y);railLine(x1,z0-1.2,x1,z0,y);})();
+/* pipe support columns */
+[[-19.25,-12.5,25.6,[6,12,18,24],2.6],[19.65,-12.5,23.4,[5,10,15,20],4.0]].forEach(c=>{slab(c[0],c[2]/2,c[1],.3,c[2],.3,'dark');slab(c[0],.03,c[1],.7,.06,.7,'dark');c[3].forEach(y=>slab(c[0],y,c[1]+.26,c[4],.12,.14,'dark'));});
+slab(-16,12.9,-11.0,.3,25.8,.3,'dark');[6,12,18,24].forEach(y=>slab(-16,y,-10.76,.5,.12,.2,'dark'));
+slab(38.05,12.7,-13.6,.3,25.4,.3,'dark');[8,14,20].forEach(y=>slab(37.8,y,-13.6,.3,.12,.5,'dark'));[-5,1].forEach(z=>{slab(37.5,3.14,z,.14,6.28,.14,'dark');slab(37.5,.03,z,.5,.06,.5,'dark');});
+/* sealed connections at the weigh hopper */
+cyl(.27,.27,.28,M.white,31.05,7.02,Z);cyl(.27,.27,.28,M.white,31.95,7.02,Z);box(.6,.3,.5,M.steel,30.45,6.98,Z);
+/* contact shading on the floor */
+[[-10,-12,5.2],[4,-12,4.6],[29,-12,9,3.6],[-25,12,6,3.4],[1.5,12,3.2],[-25,-12,2.7],[-30,2,2.5],[-32,-12,2,1.3],[-4.2,-9,2,1.3],[-12,-5,2,1.3],[33,6,2.8],[9.2,-14.6,1.8],[-4.75,12,1.5],[8.15,12,1.5],[31.5,-12,2.4],[LX+1,-12,6.5,3.4],[26.6,-12,2,1.3],[-34,2,1.4],[29.3,6.3,1.4],[15.8,-16.3,1.3],[-5.8,10.5,1.3],[9.2,10.5,1.3]].forEach(c=>contact(c[0],c[1],c[2],c[3]));
+/* ---------- pipe runs ---------- */
+const P1=[[-30,1,Z],[-20,1,Z],[-20,25,Z],[-12.3,25,Z],[-12.3,22.7,Z]];
+pipe(P1,1.2);
+pipe([[-33.2,1,2],[-18.5,1,2],[-18.5,1,Z],[-18.5,7.4,Z],[-20,8.8,Z]],1.2);
+const P2=[[-30,1,2],[-18.5,1,2],[-18.5,1,Z],[-18.5,7.4,Z],[-20,9.4,Z],[-20,25,Z],[-12.3,25,Z],[-12.3,22.7,Z]];
+pipe([[-10,.7,Z],[18,.7,Z],[18,23,Z],[30.2,23,Z],[30.2,20.6,Z+.8],[32.6,20.6,Z+.8]],[3.6,1.2,.8,.8]);
+pipe([[24.4,23,Z],[25.2,23,Z],[25.2,20.6,Z+.8],[27.6,20.6,Z+.8]],.8);
+cyl(.2,.2,.4,M.steel,-10,.9,Z);
+const P3a=[[-10,.7,Z],[18,.7,Z],[18,23,Z],[25.2,23,Z],[25.2,20.6,Z+.8],[28.4,20.6,Z+.8]],P3b=[[-10,.7,Z],[18,.7,Z],[18,23,Z],[30.2,23,Z],[30.2,20.6,Z+.8],[33.4,20.6,Z+.8]];
+cyl(.26,.26,.5,M.steel,18,12,Z);label('sleeve','SLEEVE COUPLING',18,12.8,Z);label('lrb','LONG RADIUS BEND',17,2.6,Z+.8);
+pipe([[-2.2,1.6,-9],[21.3,1.6,-9],[21.3,1.6,Z],[21.3,17.8,Z],[24,17.8,Z],[24,16.15,Z]],1.1);
+pipe([[4,4.5,Z],[4,1.9,-9.3]],1,.17);
+const P4=[[4,4.5,Z],[4,1.6,-9],[21.3,1.6,-9],[21.3,1.6,Z],[21.3,17.8,Z],[24,17.8,Z],[24,16.15,Z]];
+const DZ=-13.6,P5=[[34,21.15,Z],[34,22.1,Z],[34,22.1,DZ],[34,25,DZ],[37.5,25,DZ],[37.5,6.5,DZ],[37.5,6.5,6],[34.4,6.5,6]],R5=[.45,.6,1,1,1,1];
+pipe(P5,R5,.2,M.dust);pipe([[29,21.15,Z],[29,22.1,Z],[29,22.1,DZ],[29,25,DZ],[33,25,DZ]],[.45,.6,1],.2,M.dust);
+const P5b=[[29,21.15,Z],[29,22.1,Z],[29,22.1,DZ],[29,25,DZ],[37.5,25,DZ],[37.5,6.5,DZ],[37.5,6.5,6],[34.4,6.5,6]];
+/* aeration air: twin lobe blower to flow pads, air slide and weigh hopper */
+blower(-12,-5,1.2);label('blower3','TWIN LOBE BLOWER (AERATION AIR)',-12,3.1,-5);
+const A8=[[-10,1.2,-5],[27,1.2,-5],[27,1.2,-10.4],[27,7.3,-10.4],[27,7.3,-11.75]];pipe(A8,.6,.085,M.teal);
+const A7=[[-9.5,1.2,-5],[-9.5,1.2,-9.5],[-9.5,7.2,-9.5]];pipe(A7,.6,.085,M.teal);
+ring(2.55,.06,M.teal,-10,7.2,Z);
+const A9=[[27,4.5,-10.4],[31.5,4.5,-10.4],[31.5,4.5,-11.15]];pipe(A9,.5,.075,M.teal);cyl(.14,.14,.12,M.orange,31.5,4.5,-11.12,'z');cyl(.14,.14,.16,M.orange,27,7.5,-11.75,'z');
+label('aerline','AERATION AIR LINE',27,2.6,-10.4);
+const P7=[[28.6,1,Z],[40,1,Z],[40,18,Z],[LX-.8,18,Z],[LX-.8,15.95,Z]];pipe(P7,1.1);
+slab(40.55,9,Z,.3,18,.3,'dark');slab(40.55,.03,Z,.7,.06,.7,'dark');[5,10,15].forEach(y=>slab(40.3,y,Z,.3,.12,.14,'dark'));
+const P6=[[-20.6,1.2,12],[-16,1.2,12],[-16,1.2,-10.5],[-16,25.8,-10.5],[-10.5,25.8,-10.5],[-10.5,22.85,-10.5]];
+pipe(P6,1.2);
+
+/* ---------- moving product and air ---------- */
+const FLOWS={};
+function seeded(s){return function(){s=(s*16807)%2147483647;return (s-1)/2147483646;};}
+function flow(name,arr,rad,o){o=o||{};const path=pathOf(arr,rad),L=path.getLength(),N=Math.max(4,Math.ceil(L*5));
+  const tab=path.getSpacedPoints(N),part=!(o.mode==='arrow'||o.mode==='disc'),n=o.n?((part&&!o.size)?Math.round(o.n*2.4):o.n):Math.ceil(L*(o.mode==='dense'?30:o.mode==='arrow'?.55:o.mode==='disc'?1.6:34));
+  const geo=o.mode==='arrow'?new T3.ConeGeometry(.2,.55,10):o.mode==='disc'?new T3.CylinderGeometry(1,1,.3,18):new T3.IcosahedronGeometry(1,0);
+  const mat=o.mode==='arrow'?new T3.MeshBasicMaterial({color:o.col||0x1f8fe0}):o.mode==='disc'?M.white:M.prod;
+  const mesh=new T3.InstancedMesh(geo,mat,n);mesh.frustumCulled=false;mesh.visible=false;plant.add(mesh);
+  const rnd=seeded(name.length*7919+n),u=new Float32Array(n),jx=new Float32Array(n),jy=new Float32Array(n),jz=new Float32Array(n),sz=new Float32Array(n);
+  const pr=o.r==null?.17:o.r,plugs=Math.max(1,Math.round(L/5.5));
+  for(let i=0;i<n;i++){
+    if(o.mode==='dense'){const k=i%plugs;u[i]=(k+rnd()*.42)/plugs;}
+    else if(o.mode==='arrow'||o.mode==='disc')u[i]=i/n;else if(o.slug){const k=i%o.slug;u[i]=(k+.035+.5*rnd()*rnd())/o.slug;}else u[i]=rnd();
+    const a=rnd()*6.283,rr=Math.sqrt(rnd())*pr*(o.mode==='dense'?.8:.7);
+    if(o.mode==='arrow'||o.mode==='disc'){jx[i]=jy[i]=jz[i]=0;}else{jx[i]=Math.cos(a)*rr;jy[i]=Math.sin(a)*rr;jz[i]=(rnd()-.5)*2*rr;}
+    sz[i]=o.mode==='arrow'?(o.as||1):o.mode==='disc'?(o.ds||.2):(o.size||.045)*(.65+rnd()*.7);}
+  FLOWS[name]={mesh,tab,N,L,n,u,jx,jy,jz,sz,speed:o.speed||(o.mode==='dense'?2.6:9),mode:o.mode||'dilute',on:false,tOn:0,steady:false};}
+flow('p1',P1,1.2);flow('p2',P2,1.2);
+flow('p3a',P3a,[3.6,1.2,.8,.8],{mode:'dense'});flow('p3b',P3b,[3.6,1.2,.8,.8],{mode:'dense',speed:2.6});
+flow('cinA',[[21.5,23,Z],[25.2,23,Z],[25.2,20.6,Z+.8],[28.4,20.6,Z+.8]],.8,{speed:6});flow('cinB',[[26.5,23,Z],[30.2,23,Z],[30.2,20.6,Z+.8],[33.4,20.6,Z+.8]],.8,{speed:6});
+flow('p4',P4,1.1);flow('p6',P6,1.2);flow('p7',P7,1.1);
+flow('v5',P5,R5,{mode:'arrow',speed:5,col:0xf2a25c});flow('v5b',P5b,R5,{mode:'arrow',speed:5,col:0xf2a25c});
+flow('a7',[[-10.4,1.2,-5],[-9.5,1.2,-5],[-9.5,1.2,-9.5],[-9.5,7.2,-9.5]],.4,{mode:'arrow',speed:4,as:.5,n:14,col:0x0aa39b});
+flow('a8',A8,.6,{mode:'arrow',speed:6,as:.5,n:38,col:0x0aa39b});flow('a9',[[27,1.2,-10.4],[27,4.5,-10.4],[31.5,4.5,-10.4],[31.5,4.5,-11.15]],.4,{mode:'arrow',speed:4,as:.5,n:10,col:0x0aa39b});
+flow('fill',[[1.5,2.85,12],[1.5,.6,12]],1,{speed:5,n:60,r:.2});
+flow('unspout',[[-25,5.2,Z],[-25,3.5,Z]],1,{speed:4,n:40,r:.18});
+flow('unload',[[-25,2.1,Z],[-25,1.1,Z]],1,{speed:3,n:30,r:.2});
+flow('dump',[[-30,2.1,2],[-30,1.1,2]],1,{speed:3,n:30,r:.18});
+flow('spout',[[LX,7.5,LZ],[LX,3.9,LZ]],1,{speed:6,n:110,r:.26});
+flow('aero',AC,1,{speed:3.2,n:150,r:.12,size:.055,slug:13});flow('aerodrop',[[.7,9.2,12],[.9,8.8,12],[.9,8.2,12]],.15,{speed:3,n:26,r:.1,size:.055});
+flow('aerod',AC,1,{mode:'disc',speed:3.2,n:13,ds:.125});flow('aeror',AR,1,{mode:'disc',speed:3.2,n:13,ds:.125});
+flow('spir',[[7.6,.3,12],[2.55,9.1,12],[2.35,8.2,12]],.25,{speed:2.4,n:170,r:.12,size:.055});
+flow('pour1',[[-4.55,1.6,12.25],[-4.6,1.05,12.1]],.1,{speed:2.2,n:34,r:.16,size:.06});flow('pour2',[[7.95,1.6,12.25],[8.0,1.05,12.1]],.1,{speed:2.2,n:34,r:.16,size:.06});
+flow('fd2',[[31.05,7.5,Z],[31.05,5.7,Z]],1,{speed:4,n:36,r:.16});flow('fd3',[[31.95,7.5,Z],[31.95,5.7,Z]],1,{speed:4,n:36,r:.16});
+flow('slide',[[24,8.55,Z],[30.5,7.25,Z],[30.6,5.8,Z]],.3,{speed:3,n:100,r:.14});
+flow('gate',[[31.5,3.4,Z],[31.5,1.15,Z]],1,{speed:5,n:50,r:.2});
+flow('s1in',[[-12.3,22.6,Z],[-12.3,19.5,Z]],1,{speed:6,n:50,r:.5});
+flow('binfall',[[29,15.6,Z],[29,13.6,Z]],1,{speed:4,n:26,r:.25});flow('binfall2',[[34,15.6,Z],[34,13.6,Z]],1,{speed:4,n:26,r:.25});
+const ALLF=Object.keys(FLOWS);
+const dum=new T3.Object3D(),tv=V(0,0,0),tq=new T3.Quaternion();
+function updateFlows(t){for(const k in FLOWS){const f=FLOWS[k];if(!f.on){f.mesh.visible=false;continue;}
+  f.mesh.visible=true;const head=f.steady?1e9:(t-f.tOn)*f.speed;
+  for(let i=0;i<f.n;i++){let d=(f.u[i]*f.L+t*f.speed)%f.L;
+    if(d>head){dum.position.set(0,-50,0);dum.scale.setScalar(0);dum.updateMatrix();f.mesh.setMatrixAt(i,dum.matrix);continue;}
+    const x=d/f.L*f.N,i0=Math.min(f.N-1,Math.floor(x)),fr=x-i0,a=f.tab[i0],b=f.tab[i0+1];
+    dum.position.set(a.x+(b.x-a.x)*fr+f.jx[i],a.y+(b.y-a.y)*fr+f.jy[i],a.z+(b.z-a.z)*fr+f.jz[i]);
+    if(f.mode==='arrow'||f.mode==='disc'){tv.copy(b).sub(a).normalize();tq.setFromUnitVectors(UP,tv);dum.quaternion.copy(tq);}else dum.quaternion.identity();
+    dum.scale.setScalar(f.sz[i]);dum.updateMatrix();f.mesh.setMatrixAt(i,dum.matrix);}
+  f.mesh.instanceMatrix.needsUpdate=true;}}
+
+/* highlight ring */
+const hi=new T3.Mesh(new T3.TorusGeometry(1,.05,8,64),new T3.MeshBasicMaterial({color:0x54B0E4,transparent:true,opacity:.9,depthTest:false}));
+hi.rotation.x=Math.PI/2;hi.renderOrder=5;hi.visible=false;scene.add(hi);
+const hi2=hi.clone();hi2.material=hi.material.clone();scene.add(hi2);
+
+/* =====================  TOUR  ===================== */
+const IB='InnoBulk · pneumatic transfer',IS='InnoStack · bulk logistics',IP='InnoPack · material transfer';
+const STEPS=[
+ {t:'Integrated bulk handling system',line:'Innobulk',c:'One closed, dust-free line from receiving to weighing. Each machine works on its own or as part of the whole system.',cam:[-9,33,78],tgt:[6,7,0],dur:7,flows:'all',lab:['silo1','silo2','bagfilter','tanker','unloader','filler','cyc']},
+ {t:'Big bag unloading',line:IS,c:'The bag hangs over the hopper and massagers keep it flowing as it empties. A twin lobe blower and venturi eductor pick the product up and blow it into the line.',cam:[-36.5,8.6,3],tgt:[-26.3,4.9,-12],dur:7,flows:['p1','unload','unspout','s1in'],lab:['unloader','massage','spoutc','eductor','blower1'],ring:[-25,6.2,-12,1.3]},
+ {t:'Bag dump station',line:IS,c:'Sacks are lifted to working height and tipped by hand. A rotary airlock meters the product into the fan-driven line.',cam:[-38,9.5,12.5],tgt:[-30.6,3.2,3],dur:7,flows:['p2','dump','s1in'],lab:['dump','airlock','fan','lift'],ring:[-30,1.65,2,.9,'z']},
+ {t:'Dilute phase conveying to the silo',line:IB,c:'Product rides a fast air stream up to the silo roof. The bin vent filter lets the air out and keeps the dust in.',cam:[-30,27,6],tgt:[-11,19,-12],dur:7,flows:['p1','unload','unspout','s1in'],lab:['silo1','bvf','relief','plugdiv'],ring:[-8,23.7,-12,1.3]},
+ {t:'Dense phase vessel',line:IB,c:'The bin discharger feeds a pressure vessel. Compressed air pushes the product out as slow plugs, which is gentle on fragile material. A twin lobe blower aerates the cone through flow pads.',cam:[-2,6.5,5],tgt:[-9.6,3.4,-10.5],dur:9,flows:['p3a','p3b','a7','a8'],lab:['bindis','dense','pads','blower3'],ring:[-10,2.9,-12,1.5]},
+ {t:'Low velocity conveying',line:IB,c:'Plugs travel the length of the plant and climb through a long radius bend, with little wear and no product breakage.',cam:[6,7.5,7],tgt:[16,5.5,-12],dur:7,flows:['p3a','p3b'],lab:['lrb','sleeve'],ring:[18,12,-12,.8]},
+ {t:'Sack receiving',line:IS,c:'An operator walks 100 lb bags from the pallet to the roller conveyor with a vacuum lifter. A continuous vertical elevator carries them up to the silo roof.',cam:[20.6,5.8,-7.3],tgt:[14.4,1.4,-14.9],dur:9,flows:['p4'],lab:['vaclift','pal3','infeed','elev']},
+ {t:'Bag slitting and second silo',line:IS,c:'On the roof, the outfeed conveyor delivers each bag to the bag slitter. A sweep valve and line injector send the product onward.',cam:[27,21,19],tgt:[7,11,-12.5],dur:8,flows:['p4'],lab:['slitter','outfeed','elev','sweep','inj','sock2','level'],ring:[4,1.6,-9,.9,'x']},
+ {t:'Cyclones and day bins',line:IB,c:'A flap diverter picks the destination. The product enters each cyclone on a tangent and spirals down the wall into the day bin. The air turns up the center and leaves through the top, carrying a little dust on to the filter.',cam:[30.3,25,1.8],tgt:[31.1,18.8,-12],dur:9,flows:['p3a','p3b','cinA','cinB','p4','v5','v5b','binfall','binfall2'],lab:['flap','cycin','cyc','cycout','bfly','bin2','bin3'],ring:[29,20.6,-12,1.15]},
+ {t:'Weigh batching',line:IP,c:'Screw feeders and an air slide dose each ingredient into a hopper on load cells. The slide gate releases the finished batch through a rotary airlock into the conveying line. Blower air keeps the slide and hopper flowing.',cam:[24.5,8,1],tgt:[30.8,6,-12],dur:8,flows:['fd2','fd3','slide','gate','a8','a9','p7'],lab:['screw','airslide','weigh','loadcell','gate','airlock2','aerline'],ring:[31.5,6.6,-12,1.75]},
+ {t:'Bulk tanker loading',line:IS,c:'A twin lobe blower picks the weighed batch up under the rotary airlock and carries it in dilute phase to the loadout silo. A telescopic spout then loads the tanker without dust.',cam:[47,13,16],tgt:[39.5,7,-12],dur:9,flows:['gate','p7','spout','fd2','fd3','slide'],lab:['blower4','airlock2','p7l','silo3','bvf3','spout','spfan','tanker2'],ring:[LX,5.6,LZ,1.1]},
+ {t:'Dust collection',line:IB,c:'All conveying air is pulled through the bag filter before it leaves the building, so the plant stays clean.',cam:[21,10,21],tgt:[33.5,7,3],dur:6,flows:['v5','v5b'],lab:['bagfilter','fan2'],ring:[33,9.1,6,2.2]},
+ {t:'Bulk tanker unloading',line:IS,c:'A compressor pressurizes the tanker and the product is blown out through a quick release coupling, up the line and into the storage silo.',cam:[-17,6.5,27],tgt:[-25,2.6,12],dur:8,flows:['p6'],lab:['tanker','comp','qrc'],ring:[-18.5,1.2,12,.6,'x']},
+ {t:'Manual feeding and mechanical conveyors',line:IP,c:'Operators bring 50 lb bags to ground-level hoppers with vacuum lifters. The aero mechanical conveyor carries product up one tube on rope-mounted discs and returns empty down the other; a spiral conveyor feeds the silo from the other side. The big bag filler sits directly under the silo.',cam:[1.8,7.6,32],tgt:[1.8,4.3,12],dur:9,flows:['aero','aerod','aeror','aerodrop','spir','pour1','pour2'],lab:['aero','spiral','silo4','feedhop','feedhop2','pal1','pal2','vl1','vl2']},
+ {t:'Assisted bag handling',line:IP,c:'The operator guides the vacuum lifter to the pallet, picks up a 50 lb bag without carrying its weight and walks it to the hopper. The bag is slit over the grate, and the empty bag goes in the bin.',cam:[10.6,4.3,19.6],tgt:[9.3,1.6,11.3],dur:13,flows:['spir'],lab:['pal2','vl2','spiral']},
+ {t:'Big bag filling',line:IS,c:'Under the buffer silo, the bag hangs from four loops beneath a sealed fill head and fills by weight, while the deck settles the product.',cam:[5.2,5,23.5],tgt:[1.5,2.4,12],dur:8,flows:['fill','aero','aerod','aeror','aerodrop','spir'],lab:['filler','fillhead','deck','scale','silo4'],ring:[1.5,2.8,12,.6]},
+ {t:'Designed as one system',line:'Innobulk',c:'Receiving, storage, conveying, weighing and dust control, engineered to work together.',cam:[23,33,78],tgt:[7,7,0],dur:9,flows:'all',lab:['silo1','silo2','bagfilter','tanker','unloader','filler','weigh','dump']}
+];
+let acc=0;STEPS.forEach(s=>{s.t0=acc;acc+=s.dur;});const TOTAL=acc;
+const E={line:document.getElementById('line'),title:document.getElementById('title'),cap:document.getElementById('cap'),prog:document.getElementById('prog'),count:document.getElementById('count'),
+  play:document.getElementById('bPlay'),all:document.getElementById('bAll'),lab:document.getElementById('bLab')};
+let simT=0,tourT=0,playing=true,cur=-1,runAll=false,allLabels=false,blend=null;
+const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+if(reduce)playing=false;
+function ease(x){x=Math.max(0,Math.min(1,x));return x*x*x*(x*(x*6-15)+10);}
+const pa=V(0,0,0),pb=V(0,0,0),ta=V(0,0,0),tb=V(0,0,0);
+function pose(i,local,outP,outT){const s=STEPS[i];outT.set(s.tgt[0],s.tgt[1],s.tgt[2]);
+  const dx=s.cam[0]-s.tgt[0],dz=s.cam[2]-s.tgt[2],a=.16*(local/s.dur-.5),c=Math.cos(a),n=Math.sin(a);
+  outP.set(s.tgt[0]+dx*c-dz*n,s.cam[1]+.5*(local/s.dur-.5),s.tgt[2]+dx*n+dz*c);}
+const camTgt=V(0,9,-3);
+function tourCamera(){const i=cur,s=STEPS[i],local=tourT-s.t0;pose(i,local,pb,tb);
+  if(i>0){const p=STEPS[i-1],k=ease(local/Math.min(2.6,s.dur*.45));if(k<1){pose(i-1,p.dur+local,pa,ta);pb.lerpVectors(pa,pb,k);tb.lerpVectors(ta,tb,k);}}
+  if(blend){const k=ease((simT-blend.t)/1.2);if(k<1){pb.lerpVectors(blend.p,pb,k);tb.lerpVectors(blend.g,tb,k);}else blend=null;}
+  camera.position.copy(pb);camTgt.copy(tb);camera.lookAt(tb);}
+function applyFlows(){const s=STEPS[cur],want=(runAll||s.flows==='all')?ALLF:s.flows,steady=runAll||s.flows==='all';
+  for(const k in FLOWS){const f=FLOWS[k],w=want.indexOf(k)>=0;if(w&&!f.on){f.tOn=simT;}f.on=w;f.steady=steady&&w;}}
+function applyLabels(){const s=STEPS[cur];for(const k in LABELS)LABELS[k].want=allLabels||s.lab.indexOf(k)>=0;}
+function setStep(i){cur=i;const s=STEPS[i];E.line.textContent=s.line;E.title.textContent=s.t;E.cap.textContent=s.c;E.count.textContent=(i+1)+' / '+STEPS.length;applyFlows();applyLabels();
+  if(s.ring){hi.visible=true;hi.position.set(s.ring[0],s.ring[1],s.ring[2]);hi.userData.r=s.ring[3];hi.rotation.set(s.ring[4]==='x'?0:Math.PI/2,s.ring[4]==='x'?Math.PI/2:0,0);if(s.ring[4]==='z')hi.rotation.set(0,0,0);
+    hi2.visible=true;hi2.position.copy(hi.position);hi2.rotation.copy(hi.rotation);}else{hi.visible=hi2.visible=false;}}
+function stepAt(t){for(let i=STEPS.length-1;i>=0;i--)if(t>=STEPS[i].t0)return i;return 0;}
+
+/* controls */
+const controls=new T3.OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;controls.dampingFactor=.08;controls.maxPolarAngle=Math.PI*.495;controls.minDistance=4;controls.maxDistance=160;controls.enabled=!EMBED;
+function setPlaying(p){if(p&&!playing){blend={t:simT,p:camera.position.clone(),g:controls.target.clone()};}
+  playing=p;E.play.innerHTML=p?'&#10074;&#10074;':'&#9654;';E.play.setAttribute('aria-label',p?'Pause tour':'Play tour');if(!p){controls.target.copy(camTgt);}}
+controls.addEventListener('start',()=>{if(playing)setPlaying(false);});
+E.play.onclick=()=>{if(!playing&&tourT>=TOTAL-.05)tourT=0;setPlaying(!playing);};
+function jump(d){const i=Math.max(0,Math.min(STEPS.length-1,cur+d));tourT=STEPS[i].t0+.001;const was=playing;blend={t:simT,p:camera.position.clone(),g:(playing?camTgt:controls.target).clone()};setStep(i);if(!was){playing=true;tourCamera();playing=false;controls.target.copy(camTgt);tourT=STEPS[i].t0+Math.min(2.7,STEPS[i].dur*.46);blend=null;tourCamera();controls.target.copy(camTgt);}}
+document.getElementById('bPrev').onclick=()=>jump(-1);document.getElementById('bNext').onclick=()=>jump(1);
+E.all.onclick=()=>{runAll=!runAll;E.all.setAttribute('aria-pressed',runAll);applyFlows();};
+E.lab.onclick=()=>{allLabels=!allLabels;E.lab.setAttribute('aria-pressed',allLabels);applyLabels();};
+window.addEventListener('keydown',e=>{if(e.key===' '){e.preventDefault();E.play.onclick();}else if(e.key==='ArrowRight')jump(1);else if(e.key==='ArrowLeft')jump(-1);});
+
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.fov=Math.min(78,2*Math.atan(Math.tan(20*Math.PI/180)*Math.max(1,1.55/camera.aspect))*180/Math.PI);const bh=document.getElementById('bar').offsetHeight||0;camera.setViewOffset(w,h,0,Math.round(bh*.5),w,h);camera.updateProjectionMatrix();}
+window.addEventListener('resize',resize);resize();
+
+/* per-frame machine motion */
+const lp=V(0,0,0);
+function animate(t){
+  setS1(.3+.28*(.5+.5*Math.sin(t*.22)));setS2(.5+.2*Math.sin(t*.17+1));setS3(.55+.2*Math.sin(t*.2+2));setS4(.45+.25*Math.sin(t*.3));
+  setB.forEach((f,i)=>f(.45+.22*Math.sin(t*.25+i*2)));
+  setDV(.25+.6*(.5+.5*Math.sin(t*.9)));
+  const w=(t%8)/8;setWH(w<.7?.08+w/.7*.8:.88-(w-.7)/.3*.8);
+  const fc=(t*.09)%1,fb=.06+1.6*Math.min(1,fc/.85);fillBag.scale.y=fb;fillBag.position.y=bagY0+fb/2+.01;
+  const uc=(t*.07)%1,ub=.08+1.57*(1-uc);unBag.scale.y=ub;unBag.position.y=ubY0+ub/2+.01;unMass.forEach(o=>{o.m.position.x=-25+o.d*(.82-.06*(.5+.5*Math.sin(t*3)));});
+  const ph=t/EP,pf=ph%1;
+  carriers.forEach((g,i)=>{const q=(ph+i)/EN;g.position.y=EY0+(q%1)*(EY1-EY0);g.children[g.children.length-1].visible=(Math.abs(Math.floor(q)*EN-i)%2)===1;});
+  inBags.forEach((b,k)=>{const q=(ph+k)/3;b.position.x=14.4-(q%1)*4.5;b.visible=(Math.abs(Math.floor(q)*3-k)%2)===0;});outBag.position.x=8.7-pf*2.5;outBag.visible=Math.floor(ph)%2===0;
+  lifters.forEach(f=>f(t));stations.forEach(f=>f(t));cyclones.forEach(f=>f(t));
+  helix.rotation.y=t*7;
+  workers.forEach(w=>{if(!w.bag)return;const k=.5+.5*Math.sin(t*1.3+w.ph);w.piv.rotation.z=-.1-.3*k;w.bag.rotation.z=-.35-.75*k;});
+  const pu=.5+.5*Math.sin(t*4);if(hi.visible){const r=hi.userData.r;hi.scale.setScalar(r);hi.material.opacity=.95;hi2.scale.setScalar(r*(1+.5*((t*.9)%1)));hi2.material.opacity=.7*(1-((t*.9)%1));}
+  updateFlows(t);}
+function placeLabels(){const w=stage.clientWidth,h=stage.clientHeight;for(const k in LABELS){const l=LABELS[k];lp.copy(l.pos).project(camera);
+  const ok=l.want&&lp.z<1&&lp.z>-1&&Math.abs(lp.x)<1.05&&Math.abs(lp.y)<1.05;l.el.classList.toggle('on',!!ok);
+  if(ok)l.el.style.transform='translate('+((lp.x*.5+.5)*w+8).toFixed(1)+'px,'+((-lp.y*.5+.5)*h-10).toFixed(1)+'px)';}}
+function frame1(){const i=stepAt(Math.min(tourT,TOTAL-.001));if(i!==cur)setStep(i);
+  animate(simT);
+  if(playing)tourCamera();else controls.update();
+  E.prog.style.width=(Math.min(1,tourT/TOTAL)*100).toFixed(2)+'%';
+  renderer.render(scene,camera);placeLabels();}
+let last=0,stopped=false,inView=true;
+if(EMBED&&'IntersectionObserver' in window)new IntersectionObserver(e=>{inView=e[e.length-1].isIntersecting;}).observe(document.documentElement);
+function loop(ms){if(stopped)return;if(!inView){last=ms;requestAnimationFrame(loop);return;}const dt=Math.min(.05,(ms-last)/1000||0);last=ms;simT+=dt;
+  if(playing){tourT+=dt;if(tourT>=TOTAL){if(EMBED){tourT=0;}else{tourT=TOTAL-.001;setPlaying(false);}}}
+  frame1();requestAnimationFrame(loop);}
+for(const k in M){const m=M[k];if(m&&m.isMeshStandardMaterial){m.envMap=window.__ENV;if(m.envMapIntensity===1)m.envMapIntensity=m.transparent?.9:m.metalness>.6?1.0:.2;m.needsUpdate=true;}}
+for(const k in SB){const arr=SB[k];if(!arr.length)continue;const im=new T3.InstancedMesh(new T3.BoxGeometry(1,1,1),k==='yel'?M.yel:k==='dark'?M.dark:M.galv,arr.length);arr.forEach((b,i)=>{dum.position.copy(b[0]);dum.quaternion.copy(b[1]);dum.scale.copy(b[2]);dum.updateMatrix();im.setMatrixAt(i,dum.matrix);});im.castShadow=true;im.receiveShadow=true;plant.add(im);}dum.quaternion.identity();dum.scale.setScalar(1);
+if(BOLTS.length){const bm=new T3.InstancedMesh(new T3.CylinderGeometry(.02,.02,.17,6),M.dark,BOLTS.length);BOLTS.forEach((b,i)=>{dum.position.copy(b[0]);dum.quaternion.copy(b[1]);dum.scale.setScalar(1);dum.updateMatrix();bm.setMatrixAt(i,dum.matrix);});bm.castShadow=true;plant.add(bm);dum.quaternion.identity();}
+setStep(0);tourCamera();controls.target.copy(camTgt);
+if(reduce){tourT=STEPS[0].t0+3;setPlaying(false);}
+requestAnimationFrame(loop);
+/* hook for filming: step the clock by hand */
+window.__film={total:TOTAL,steps:STEPS,stop(){stopped=true;playing=true;},setTime(t){simT=t;tourT=Math.min(t,TOTAL-.001);blend=null;const i=stepAt(tourT);if(i!==cur)setStep(i);for(const k in FLOWS){const f=FLOWS[k];if(f.on&&!f.steady){let j=cur;while(j>0&&STEPS[j-1].flows!=='all'&&STEPS[j-1].flows.indexOf(k)>=0)j--;f.tOn=STEPS[j].t0;}}frame1();},canvas:renderer.domElement};
+})();
+</script>
+</body>
+</html>
