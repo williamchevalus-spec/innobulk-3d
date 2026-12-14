@@ -111,7 +111,8 @@ const camera=new T3.PerspectiveCamera(40,1,0.3,500);
 })();
 scene.add(new T3.HemisphereLight(0xf4f7fb,0x6f7783,0.5));{const f=new T3.DirectionalLight(0xdce6f4,.32);f.position.set(45,30,-25);scene.add(f);}
 const sun=new T3.DirectionalLight(0xfff6e8,1.25);sun.position.set(-30,60,40);sun.castShadow=true;
-sun.shadow.mapSize.set(4096,4096);const sc=sun.shadow.camera;sc.left=-62;sc.right=58;sc.top=52;sc.bottom=-50;sc.near=10;sc.far=170;sun.shadow.bias=-0.0005;sun.shadow.normalBias=.03;
+const LITE=EMBED&&Math.min(window.innerWidth,screen.width||9999)<760;/* phones: lighter shadows and resolution */
+sun.shadow.mapSize.set(LITE?1024:4096,LITE?1024:4096);if(LITE)renderer.setPixelRatio(1);const sc=sun.shadow.camera;sc.left=-62;sc.right=58;sc.top=52;sc.bottom=-50;sc.near=10;sc.far=170;sun.shadow.bias=-0.0005;sun.shadow.normalBias=.03;
 scene.add(sun);
 /* ---------- procedural textures ---------- */
 function canvasTex(w,h,draw,rx,ry,srgb){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new T3.CanvasTexture(c);t.wrapS=t.wrapT=T3.RepeatWrapping;t.repeat.set(rx||1,ry||1);t.anisotropy=8;if(srgb)t.encoding=T3.sRGBEncoding;return t;}
